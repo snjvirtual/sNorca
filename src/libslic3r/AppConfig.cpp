@@ -38,8 +38,8 @@ using namespace nlohmann;
 
 namespace Slic3r {
 
-static const std::string VERSION_CHECK_URL_STABLE = "https://api.github.com/repos/Snapmaker/OrcaSlicer/releases/latest";
-static const std::string VERSION_CHECK_URL = "https://api.github.com/repos/Snapmaker/OrcaSlicer/releases";
+static const std::string VERSION_CHECK_URL_STABLE = "https://api.github.com/repos/snjvirtual/sNorca/releases/latest";
+static const std::string VERSION_CHECK_URL = "https://api.github.com/repos/snjvirtual/sNorca/releases";
 static const std::string PROFILE_UPDATE_URL = "/upgrade/profile/";
 static const std::string MODELS_STR = "models";
 
