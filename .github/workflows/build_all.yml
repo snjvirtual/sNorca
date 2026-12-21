@@ -1,6 +1,14 @@
 name: Build all
 
 on:
+  push:
+    branches:
+     - main
+
+  pull_request:
+    branches:
+     - main
+
   schedule:
     - cron: '17 20 * * *' # everyday 4:17 (Beijing time, UTC+8)
 
