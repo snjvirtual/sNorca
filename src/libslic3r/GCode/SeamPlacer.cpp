@@ -1018,11 +1018,83 @@ size_t pick_nearest_seam_point_index(const std::vector<SeamCandidate> &perimeter
   return seam_index;
 }
 
-static bool has_enforced_point(const std::vector<SeamCandidate> &perimeter_points, size_t start_index) {
-  for (size_t index = start_index; index < perimeter_points[start_index].perimeter.end_index; ++index)
-    if (perimeter_points[index].type == EnforcedBlockedSeamPoint::Enforced)
-      return true;
-  return false;
+// Picks a random seam on the painted part of a perimeter. Returns false if no point of it is painted.
+// Only stretches with both ends painted are used, so the seam never slides off the paint.
+static bool pick_painted_seam_point(std::vector<SeamCandidate> &perimeter_points, size_t start_index) {
+  Perimeter  &perimeter = perimeter_points[start_index].perimeter;
+  const size_t end_index = perimeter.end_index;
+  std::vector<size_t> painted;
+  // Overhanging points are used only when nothing else is painted.
+  for (float max_overhang : { 0.5f * perimeter.flow_width, std::numeric_limits<float>::max() }) {
+    for (size_t index = start_index; index < end_index; ++index)
+      if (perimeter_points[index].type == EnforcedBlockedSeamPoint::Enforced && perimeter_points[index].overhang <= max_overhang)
+        painted.push_back(index);
+    if (!painted.empty())
+      break;
+  }
+  if (painted.empty())
+    return false;
+
+  auto edge_to_next = [&](size_t index) -> Vec3f {
+    const SeamCandidate &next = perimeter_points[index + 1 == end_index ? start_index : index + 1];
+    if (next.type != EnforcedBlockedSeamPoint::Enforced)
+      return Vec3f::Zero();
+    return next.position - perimeter_points[index].position;
+  };
+
+  float length = 0.f;
+  for (size_t index : painted)
+    length += edge_to_next(index).norm();
+
+  const Vec3f seed = perimeter_points[start_index].position;
+  float rand = std::abs(sin(seed.dot(Vec3f(12.9898f, 78.233f, 133.3333f))) * 43758.5453f);
+  rand = rand - (int) rand;
+
+  size_t picked = painted[std::min(painted.size() - 1, size_t(rand * painted.size()))];
+  Vec3f  offset = Vec3f::Zero();
+  float  remaining = length * rand;
+  for (size_t index : painted) {
+    const Vec3f edge = edge_to_next(index);
+    const float edge_length = edge.norm();
+    if (edge_length > 0.f && remaining <= edge_length) {
+      picked = index;
+      offset = edge * (remaining / edge_length);
+      break;
+    }
+    remaining -= edge_length;
+  }
+
+  perimeter.seam_index          = picked;
+  perimeter.final_seam_position = perimeter_points[picked].position + offset;
+  perimeter.finalized           = true;
+  return true;
+}
+
+// Seam of a loop on a layer with seam paint.
+static Point painted_layer_seam(const PrintObjectSeamData::LayerSeams &layer, const ExtrusionLoop &loop) {
+  Point  result = loop.first_point();
+  double best   = sqr(scaled<double>(3.0));
+  bool   found  = false;
+  auto consider = [&](const Vec3f &target) {
+    const Point point = Point::new_scale(target.x(), target.y());
+    const Point foot  = loop.get_closest_path_and_point(point, false).foot_pt;
+    const double distance = (foot - point).cast<double>().squaredNorm();
+    if (distance < best) {
+      best   = distance;
+      result = foot;
+      found  = true;
+    }
+  };
+  // The painted wall itself, or a wall stacked behind it, takes the seam picked on the paint.
+  for (const Vec3f &seam : layer.painted_seams)
+    consider(seam);
+  if (found)
+    return result;
+  // A loop which cannot reach the paint takes its point nearest to the painted area.
+  best = std::numeric_limits<double>::max();
+  for (const Vec3f &anchor : layer.paint_anchors)
+    consider(anchor);
+  return result;
 }
 
 // picks random seam point uniformly, respecting enforcers blockers and overhang avoidance.
@@ -1535,20 +1607,18 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
         continue;
     }
     SeamPosition configured_seam_preference = po->config().seam_position.value;
-    // With painted seam enforcers, loops crossing the paint take a random point on it. Loops which
-    // do not touch the paint are aligned instead, so no seams are scattered outside the painted areas.
-    bool         painted_random      = false;
-    SeamPosition unpainted_preference = configured_seam_preference;
+    SeamComparator comparator { configured_seam_preference };
+    // With seam paint, every layer which has painted area keeps its seams on the paint,
+    // or as close to it as a loop can get. Other layers follow the configured mode.
+    bool painted_random = false;
 
     {
       GlobalModelInfo global_model_info { };
       gather_enforcers_blockers(global_model_info, po);
-      painted_random = configured_seam_preference != spNearest && !global_model_info.enforcers.empty();
-      if (painted_random && configured_seam_preference == spRandom)
-          unpainted_preference = spAligned;
+      painted_random = !global_model_info.enforcers.empty();
       throw_if_canceled_func();
-      if (unpainted_preference == spAligned || unpainted_preference == spNearest || unpainted_preference == spAlignedBack) {
-        compute_global_occlusion(global_model_info, po, throw_if_canceled_func, unpainted_preference, source_mesh_cache);
+      if (configured_seam_preference == spAligned || configured_seam_preference == spNearest || configured_seam_preference == spAlignedBack) {
+        compute_global_occlusion(global_model_info, po, throw_if_canceled_func, configured_seam_preference, source_mesh_cache);
       }
       throw_if_canceled_func();
       BOOST_LOG_TRIVIAL(debug)
@@ -1557,7 +1627,7 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
       BOOST_LOG_TRIVIAL(debug)
           << "SeamPlacer: gather_seam_candidates: end";
       throw_if_canceled_func();
-      if (unpainted_preference == spAligned || unpainted_preference == spNearest || unpainted_preference == spAlignedBack) {
+      if (configured_seam_preference == spAligned || configured_seam_preference == spNearest || configured_seam_preference == spAlignedBack) {
         BOOST_LOG_TRIVIAL(debug)
             << "SeamPlacer: calculate_candidates_visibility : start";
         calculate_candidates_visibility(po, global_model_info);
@@ -1565,7 +1635,6 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
             << "SeamPlacer: calculate_candidates_visibility : end";
       }
     } // destruction of global_model_info (large structure, no longer needed)
-    SeamComparator comparator { unpainted_preference };
     throw_if_canceled_func();
     BOOST_LOG_TRIVIAL(debug)
         << "SeamPlacer: calculate_overhangs and layer embdedding : start";
@@ -1573,7 +1642,7 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
     BOOST_LOG_TRIVIAL(debug)
         << "SeamPlacer: calculate_overhangs and layer embdedding: end";
     throw_if_canceled_func();
-    if (configured_seam_preference != spNearest) { // For spNearest, the seam is picked in the place_seam method with actual nozzle position information
+    if (configured_seam_preference != spNearest || painted_random) { // For spNearest, the seam is picked in the place_seam method with actual nozzle position information
       BOOST_LOG_TRIVIAL(debug)
           << "SeamPlacer: pick_seam_point : start";
       //pick seam point
@@ -1582,19 +1651,26 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
                         [&layers, configured_seam_preference, comparator, painted_random](tbb::blocked_range<size_t> r) {
                           for (size_t layer_idx = r.begin(); layer_idx < r.end(); ++layer_idx) {
                             std::vector<SeamCandidate> &layer_perimeter_points = layers[layer_idx].points;
-                            for (size_t current = 0; current < layer_perimeter_points.size();
-                                 current = layer_perimeter_points[current].perimeter.end_index)
-                              if (painted_random ? has_enforced_point(layer_perimeter_points, current) : configured_seam_preference == spRandom)
-                                pick_random_seam_point(layer_perimeter_points, current);
-                              else
-                                pick_seam_point(layer_perimeter_points, current, comparator);
+                            for (size_t current = 0; current < layer_perimeter_points.size(); current = layer_perimeter_points[current].perimeter.end_index) {
+                                if (painted_random && pick_painted_seam_point(layer_perimeter_points, current))
+                                    layers[layer_idx].painted_seams.push_back(layer_perimeter_points[current].perimeter.final_seam_position);
+                                else if (configured_seam_preference == spRandom)
+                                    pick_random_seam_point(layer_perimeter_points, current);
+                                else
+                                    pick_seam_point(layer_perimeter_points, current, comparator);
+                            }
+                            if (painted_random)
+                                for (const SeamCandidate &candidate : layer_perimeter_points)
+                                    if (candidate.type == EnforcedBlockedSeamPoint::Enforced &&
+                                        (layers[layer_idx].paint_anchors.empty() || (candidate.position - layers[layer_idx].paint_anchors.back()).norm() >= 1.f))
+                                        layers[layer_idx].paint_anchors.push_back(candidate.position);
                           }
                         });
       BOOST_LOG_TRIVIAL(debug)
           << "SeamPlacer: pick_seam_point : end";
     }
     throw_if_canceled_func();
-    if (unpainted_preference == spAligned || unpainted_preference == spRear || unpainted_preference == spAlignedBack) {
+    if (configured_seam_preference == spAligned || configured_seam_preference == spRear || configured_seam_preference == spAlignedBack) {
       BOOST_LOG_TRIVIAL(debug)
           << "SeamPlacer: align_seam_points : start";
       align_seam_points(po, comparator);
@@ -1631,6 +1707,16 @@ void SeamPlacer::place_seam(const Layer *layer, ExtrusionLoop &loop,
 
   const PrintObjectSeamData::LayerSeams &layer_perimeters =
       m_seam_per_object.find(layer->object())->second.layers[layer_index];
+
+  if (!layer_perimeters.paint_anchors.empty()) {
+      const Point  target  = painted_layer_seam(layer_perimeters, loop);
+      const size_t nearest = find_closest_point(*layer_perimeters.points_tree.get(),
+                                                to_3d(Vec2f(unscaled<float>(target)), float(unscaled_z)));
+      overhang = layer_perimeters.points[nearest].unsupported_dist;
+      if (!loop.split_at_vertex(target, scaled<double>(0.0015)))
+          loop.split_at(target, false);
+      return;
+  }
 
   // Find the closest perimeter in the SeamPlacer to this loop.
   // Repeat search until two consecutive points of the loop are found, that result in the same closest_perimeter

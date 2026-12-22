@@ -96,6 +96,9 @@ struct PrintObjectSeamData
     Slic3r::deque<SeamPlacerImpl::Perimeter> perimeters;
     std::vector<SeamPlacerImpl::SeamCandidate> points;
     std::unique_ptr<SeamCandidatesTree> points_tree;
+    // Filled only for layers with seam paint: points on the painted area, and the seams picked on it.
+    std::vector<Vec3f> paint_anchors;
+    std::vector<Vec3f> painted_seams;
   };
   // Map of PrintObjects (PO) -> vector of layers of PO -> vector of perimeter
   std::vector<LayerSeams> layers;

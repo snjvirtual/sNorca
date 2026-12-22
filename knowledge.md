@@ -20,7 +20,7 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 
 ## Features
 - Update check points at this repo's releases. No releases are published yet.
-- Seam paint: brush and fill tools. Loops crossing painted (enforced) areas take a random point on them in every seam mode except Nearest. Loops that do not touch the paint are aligned (Aligned when the mode is Random), so no seams scatter outside the paint (SeamPlacer.cpp, has_enforced_point).
+- Seam paint: brush and fill tools. Sanji's rule: no seams outside the paint on any layer with painted area. On such layers, in every seam mode, loops crossing the paint take a random point on it, walls behind them follow that seam, and loops that cannot reach the paint (inner surfaces, holes) take their point nearest to it. Other layers follow the configured mode (SeamPlacer.cpp: pick_painted_seam_point, painted_layer_seam).
 - Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
 - Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
 
