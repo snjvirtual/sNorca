@@ -388,6 +388,11 @@ if (MINGW)
     set_target_properties(Snapmaker_Orca PROPERTIES PREFIX "")
 endif (MINGW)
 
+if (APPLE)
+    # Bundle and executable name, so the fork installs next to the official app.
+    set_target_properties(Snapmaker_Orca PROPERTIES OUTPUT_NAME "Snapmaker_Orca_Mod")
+endif ()
+
 if (NOT WIN32 AND NOT APPLE)
     # Binary name on unix like systems (Linux, Unix)
     set_target_properties(Snapmaker_Orca PROPERTIES OUTPUT_NAME "snapmaker-orca")
