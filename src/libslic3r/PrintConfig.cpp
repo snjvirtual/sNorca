@@ -1858,6 +1858,15 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloats { 0. });
 
+    def = this->add("continuous_outer_wall", coBool);
+    def->label = L("Continuous outer wall (experimental)");
+    def->category = L("Quality");
+    def->tooltip = L("Alternates the print order by layer: outer walls first then infill, next layer infill first then inner to outer walls. "
+                     "Where one outer wall ends a layer and the same wall starts the next, the nozzle keeps extruding and ramps up to the new layer. "
+                     "Overrides the wall order and infill first settings. Needs a single filament and no spiral vase.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
     def = this->add("wall_sequence", coEnum);
     def->label = L("Walls printing order");
     def->category = L("Quality");

@@ -714,6 +714,15 @@ private:
     unsigned int m_toolchange_count;
     coordf_t m_nominal_z;
     bool m_need_change_layer_lift_z = false;
+    // Continuous outer wall mode.
+    bool   continuous_outer_wall() const;
+    // Kind of the loop extruded last: 0 none, 1 inner wall, 2 outer wall.
+    int    m_last_loop_kind { 0 };
+    // The next outer wall may carry on from the one which ended the previous layer.
+    bool   m_outer_join_pending { false };
+    double m_join_from_z { 0. };
+    // Custom G-code moved the head since the last extrusion.
+    bool   m_custom_gcode_moved { false };
     int m_start_gcode_filament = -1;
 
     std::set<unsigned int>                  m_initial_layer_extruders;
