@@ -157,6 +157,8 @@ public:
     float width;
     // Height of the extrusion, used for visualization purposes.
     float height;
+    // Set on wall paths that had fuzzy skin applied. Selects fuzzy_skin_speed in the G-code generator.
+    bool is_fuzzy_skin = false;
 
     ExtrusionPath() : mm3_per_mm(-1), width(-1), height(-1), m_role(erNone), m_no_extrusion(false) {}
     ExtrusionPath(ExtrusionRole role) : mm3_per_mm(-1), width(-1), height(-1), m_role(role), m_no_extrusion(false) {}
@@ -172,6 +174,7 @@ public:
         , m_no_extrusion(rhs.m_no_extrusion)
     {
         this->inset_idx = rhs.inset_idx;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
     }
     ExtrusionPath(ExtrusionPath &&rhs)
         : polyline(std::move(rhs.polyline))
@@ -183,6 +186,7 @@ public:
         , m_no_extrusion(rhs.m_no_extrusion)
     {
         this->inset_idx = rhs.inset_idx;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
     }
     ExtrusionPath(const Polyline &polyline, const ExtrusionPath &rhs)
         : polyline(polyline)
@@ -194,6 +198,7 @@ public:
         , m_no_extrusion(rhs.m_no_extrusion)
     {
         this->inset_idx = rhs.inset_idx;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
     }
     ExtrusionPath(Polyline &&polyline, const ExtrusionPath &rhs)
         : polyline(std::move(polyline))
@@ -205,6 +210,7 @@ public:
         , m_no_extrusion(rhs.m_no_extrusion)
     {
         this->inset_idx = rhs.inset_idx;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
     }
 
     ExtrusionPath& operator=(const ExtrusionPath& rhs) {
@@ -216,6 +222,7 @@ public:
         this->height = rhs.height;
         this->polyline = rhs.polyline;
         this->inset_idx = rhs.inset_idx;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
         return *this;
     }
     ExtrusionPath& operator=(ExtrusionPath&& rhs) {
@@ -227,6 +234,7 @@ public:
         this->height = rhs.height;
         this->polyline = std::move(rhs.polyline);
         this->inset_idx = rhs.inset_idx;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
         return *this;
     }
 

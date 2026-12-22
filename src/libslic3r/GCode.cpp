@@ -8291,6 +8291,12 @@ void GCode::_extrude(GCodeString &gcode, const ExtrusionPath& path, std::string_
             throw Slic3r::InvalidArgument("Invalid speed");
         }
     }
+    // Fuzzy skin walls use their own speed, even when a small perimeter speed was passed in.
+    const bool use_fuzzy_speed = path.is_fuzzy_skin && (path.role() == erPerimeter || path.role() == erExternalPerimeter) &&
+                                 m_config.fuzzy_skin_speed.value > 0;
+    if (use_fuzzy_speed)
+        speed = m_config.fuzzy_skin_speed.value;
+
     const double filament_max_volumetric_speed = get_value_at(m_config, m_config.filament_max_volumetric_speed,
                                                                 ConfigFlowDomain::Filament, m_writer.extruder()->id());
     // BBS: if not set the speed, then use the filament_max_volumetric_speed directly
@@ -8410,6 +8416,10 @@ void GCode::_extrude(GCodeString &gcode, const ExtrusionPath& path, std::string_
         new_points = m_extrusion_quality_estimator.estimate_extrusion_quality(path, overhang_overlap_levels, dynamic_overhang_speeds,
                                                                               ref_speed, speed,
                                                                               process_flow_value(m_config.slowdown_for_curled_perimeters));
+        // Keep overhang slowdowns, but never go faster than the fuzzy skin speed.
+        if (use_fuzzy_speed)
+            for (ProcessedPoint &pp : new_points)
+                pp.speed = std::min<decltype(pp.speed)>(pp.speed, speed);
         variable_speed = std::any_of(new_points.begin(), new_points.end(), [speed](const ProcessedPoint& p) {
             return fabs(double(p.speed) - speed) > 1;
         }); // Ignore small speed variations (under 1mm/sec)

@@ -3101,6 +3101,17 @@ void PrintConfigDef::init_fff_params()
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.3));
 
+    def = this->add("fuzzy_skin_speed", coFloat);
+    def->label = L("Fuzzy skin speed");
+    def->category = L("Others");
+    def->tooltip = L("Print speed of walls with fuzzy skin. It overrides the wall and small perimeter speeds "
+                     "for those walls only. Set to 0 to use the normal wall speeds.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
     def = this->add("fuzzy_skin_first_layer", coBool);
     def->label = L("Apply fuzzy skin to first layer");
     def->category = L("Others");
