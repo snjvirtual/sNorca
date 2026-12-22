@@ -76,7 +76,9 @@ static inline void model_volume_list_copy_configs(ModelObject &model_object_dst,
         assert(mv_dst.supported_facets.id() == mv_src.supported_facets.id());
         mv_dst.supported_facets.assign(mv_src.supported_facets);
         assert(mv_dst.seam_facets.id() == mv_src.seam_facets.id());
+        assert(mv_dst.ironing_facets.id() == mv_src.ironing_facets.id());
         mv_dst.seam_facets.assign(mv_src.seam_facets);
+        mv_dst.ironing_facets.assign(mv_src.ironing_facets);
         assert(mv_dst.mmu_segmentation_facets.id() == mv_src.mmu_segmentation_facets.id());
         mv_dst.mmu_segmentation_facets.assign(mv_src.mmu_segmentation_facets);
         assert(mv_dst.fuzzy_skin_facets.id() == mv_src.fuzzy_skin_facets.id());
@@ -1641,6 +1643,10 @@ Print::ApplyStatus Print::apply(const Model &model, DynamicPrintConfig new_full_
             } else if (model_custom_seam_data_changed(model_object, model_object_new)) {
                 update_apply_status(this->invalidate_step(psGCodeExport));
             }
+            if (model_custom_ironing_data_changed(model_object, model_object_new))
+                for (const PrintObjectStatus &print_object_status : print_objects_range)
+                    // Ironing extrusions are appended to the fills, so the fills are regenerated as well.
+                    update_apply_status(print_object_status.print_object->invalidate_step(posInfill));
             if (brim_points_differ) {
                 model_object.brim_points = model_object_new.brim_points;
                 update_apply_status(this->invalidate_all_steps());

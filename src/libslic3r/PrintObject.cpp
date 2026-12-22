@@ -575,13 +575,33 @@ void PrintObject::ironing()
 {
     if (this->set_started(posIroning)) {
         BOOST_LOG_TRIVIAL(debug) << "Ironing in parallel - start";
+        // Top surfaces painted for ironing, projected to the layers they are printed in.
+        std::vector<Polygons> painted;
+        const std::vector<float> zs = zs_from_layers(m_layers);
+        for (const ModelVolume *mv : this->model_object()->volumes) {
+            if (zs.empty() || ! mv->is_model_part() || ! mv->is_ironing_painted())
+                continue;
+            const indexed_triangle_set facets = mv->ironing_facets.get_facets_strict(*mv, EnforcerBlockerType::ENFORCER);
+            if (facets.indices.empty())
+                continue;
+            std::vector<Polygons> top;
+            slice_mesh_slabs(facets, zs, this->trafo_centered() * mv->get_matrix(), &top, nullptr, nullptr, [this]() { m_print->throw_if_canceled(); });
+            painted.resize(zs.size());
+            for (size_t i = 0; i < top.size() && i < painted.size(); ++ i)
+                append(painted[i], std::move(top[i]));
+        }
+        for (Polygons &polygons : painted) {
+            // Close hairline gaps between the projected triangles.
+            polygons = offset(union_(polygons), float(scale_(0.05)));
+        }
+
         tbb::parallel_for(
             // Ironing starting with layer 0 to support ironing all surfaces.
             tbb::blocked_range<size_t>(0, m_layers.size()),
-            [this](const tbb::blocked_range<size_t>& range) {
+            [this, &painted](const tbb::blocked_range<size_t>& range) {
                 for (size_t layer_idx = range.begin(); layer_idx < range.end(); ++ layer_idx) {
                     m_print->throw_if_canceled();
-                    m_layers[layer_idx]->make_ironing();
+                    m_layers[layer_idx]->make_ironing(painted.empty() ? nullptr : &painted[layer_idx]);
                 }
             }
         );

@@ -291,6 +291,7 @@ static constexpr const char* CUSTOM_SUPPORTS_ATTR = "paint_supports";
 static constexpr const char* CUSTOM_FUZZY_SKIN_ATTR      = "paint_fuzzy_skin";
 static constexpr const char* CUSTOM_FUZZY_SKIN_ATTR_OLD  = "paint_fuzzy";
 static constexpr const char* CUSTOM_SEAM_ATTR = "paint_seam";
+static constexpr const char* CUSTOM_IRONING_ATTR = "paint_ironing";
 static constexpr const char* MMU_SEGMENTATION_ATTR = "paint_color";
 // BBS
 static constexpr const char* FACE_PROPERTY_ATTR = "face_property";
@@ -739,6 +740,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
             std::vector<Vec3i32> triangles;
             std::vector<std::string> custom_supports;
             std::vector<std::string> custom_seam;
+            std::vector<std::string> custom_ironing;
             std::vector<std::string> mmu_segmentation;
             std::vector<std::string> fuzzy_skin;
             // BBS
@@ -752,6 +754,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                 std::swap(triangles, o.triangles);
                 std::swap(custom_supports, o.custom_supports);
                 std::swap(custom_seam, o.custom_seam);
+                std::swap(custom_ironing, o.custom_ironing);
             }
 
             void reset() {
@@ -759,6 +762,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                 triangles.clear();
                 custom_supports.clear();
                 custom_seam.clear();
+                custom_ironing.clear();
                 mmu_segmentation.clear();
                 fuzzy_skin.clear();
             }
@@ -3702,6 +3706,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
 
             m_curr_object->geometry.custom_supports.push_back(bbs_get_attribute_value_string(attributes, num_attributes, CUSTOM_SUPPORTS_ATTR));
             m_curr_object->geometry.custom_seam.push_back(bbs_get_attribute_value_string(attributes, num_attributes, CUSTOM_SEAM_ATTR));
+            m_curr_object->geometry.custom_ironing.push_back(bbs_get_attribute_value_string(attributes, num_attributes, CUSTOM_IRONING_ATTR));
             m_curr_object->geometry.mmu_segmentation.push_back(bbs_get_attribute_value_string(attributes, num_attributes, MMU_SEGMENTATION_ATTR));
             m_curr_object->geometry.fuzzy_skin.push_back(bbs_get_attribute_value_string(attributes, num_attributes, {CUSTOM_FUZZY_SKIN_ATTR, CUSTOM_FUZZY_SKIN_ATTR_OLD}));
             // BBS
@@ -4880,6 +4885,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
             {
                 volume->supported_facets.reserve(triangles_count);
                 volume->seam_facets.reserve(triangles_count);
+                volume->ironing_facets.reserve(triangles_count);
                 volume->mmu_segmentation_facets.reserve(triangles_count);
                 volume->fuzzy_skin_facets.reserve(triangles_count);
                 for (size_t i=0; i<triangles_count; ++i) {
@@ -4891,6 +4897,9 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                         volume->supported_facets.set_triangle_from_string(i, sub_object->geometry.custom_supports[i]);
                     if (! sub_object->geometry.custom_seam[i].empty())
                         volume->seam_facets.set_triangle_from_string(i, sub_object->geometry.custom_seam[i]);
+                    // Absent in files written by other slicers.
+                    if (i < sub_object->geometry.custom_ironing.size() && ! sub_object->geometry.custom_ironing[i].empty())
+                        volume->ironing_facets.set_triangle_from_string(i, sub_object->geometry.custom_ironing[i]);
                     if (! sub_object->geometry.mmu_segmentation[i].empty())
                         volume->mmu_segmentation_facets.set_triangle_from_string(i, sub_object->geometry.mmu_segmentation[i]);
                     if (!sub_object->geometry.fuzzy_skin[i].empty())
@@ -4898,6 +4907,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                 }
                 volume->supported_facets.shrink_to_fit();
                 volume->seam_facets.shrink_to_fit();
+                volume->ironing_facets.shrink_to_fit();
                 volume->mmu_segmentation_facets.shrink_to_fit();
                 volume->mmu_segmentation_facets.touch();
                 volume->fuzzy_skin_facets.shrink_to_fit();
@@ -5044,6 +5054,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
             // recreate custom supports, seam and mmu segmentation from previously loaded attribute
             volume->supported_facets.reserve(triangles_count);
             volume->seam_facets.reserve(triangles_count);
+            volume->ironing_facets.reserve(triangles_count);
             volume->mmu_segmentation_facets.reserve(triangles_count);
             for (size_t i=0; i<triangles_count; ++i) {
                 size_t index = volume_data.first_triangle_id + i;
@@ -5054,11 +5065,15 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                     volume->supported_facets.set_triangle_from_string(i, geometry.custom_supports[index]);
                 if (! geometry.custom_seam[index].empty())
                     volume->seam_facets.set_triangle_from_string(i, geometry.custom_seam[index]);
+                // Absent in files written by other slicers.
+                if (index < geometry.custom_ironing.size() && ! geometry.custom_ironing[index].empty())
+                    volume->ironing_facets.set_triangle_from_string(i, geometry.custom_ironing[index]);
                 if (! geometry.mmu_segmentation[index].empty())
                     volume->mmu_segmentation_facets.set_triangle_from_string(i, geometry.mmu_segmentation[index]);
             }
             volume->supported_facets.shrink_to_fit();
             volume->seam_facets.shrink_to_fit();
+            volume->ironing_facets.shrink_to_fit();
             volume->mmu_segmentation_facets.shrink_to_fit();
 
             volume->set_type(volume_data.part_type);
@@ -5363,6 +5378,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
 
             current_object->geometry.custom_supports.push_back(bbs_get_attribute_value_string(attributes, num_attributes, CUSTOM_SUPPORTS_ATTR));
             current_object->geometry.custom_seam.push_back(bbs_get_attribute_value_string(attributes, num_attributes, CUSTOM_SEAM_ATTR));
+            current_object->geometry.custom_ironing.push_back(bbs_get_attribute_value_string(attributes, num_attributes, CUSTOM_IRONING_ATTR));
             current_object->geometry.mmu_segmentation.push_back(bbs_get_attribute_value_string(attributes, num_attributes, MMU_SEGMENTATION_ATTR));
             current_object->geometry.fuzzy_skin.push_back(bbs_get_attribute_value_string(attributes, num_attributes, {CUSTOM_FUZZY_SKIN_ATTR, CUSTOM_FUZZY_SKIN_ATTR_OLD}));
             // BBS
@@ -6749,6 +6765,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                                 const ModelVolume* shared_volume = iter->second.second;
                                 if ((shared_volume->supported_facets.equals(volume->supported_facets))
                                     && (shared_volume->seam_facets.equals(volume->seam_facets))
+                                    && (shared_volume->ironing_facets.equals(volume->ironing_facets))
                                     && (shared_volume->mmu_segmentation_facets.equals(volume->mmu_segmentation_facets))
                                     && (shared_volume->fuzzy_skin_facets.equals(volume->fuzzy_skin_facets)))
                                 {
@@ -7135,6 +7152,15 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                     output_buffer += CUSTOM_SUPPORTS_ATTR;
                     output_buffer += "=\"";
                     output_buffer += custom_supports_data_string;
+                    output_buffer += "\"";
+                }
+
+                std::string custom_ironing_string = volume->ironing_facets.get_triangle_as_string(i);
+                if (! custom_ironing_string.empty()) {
+                    output_buffer += " ";
+                    output_buffer += CUSTOM_IRONING_ATTR;
+                    output_buffer += "=\"";
+                    output_buffer += custom_ironing_string;
                     output_buffer += "\"";
                 }
 

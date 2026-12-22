@@ -30,7 +30,8 @@ enum class PainterGizmoType {
     FDM_SUPPORTS,
     SEAM,
     MM_SEGMENTATION,
-    FUZZY_SKIN
+    FUZZY_SKIN,
+    IRONING
 };
 
 class TriangleSelectorGUI : public TriangleSelector {
