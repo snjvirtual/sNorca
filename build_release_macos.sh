@@ -209,9 +209,12 @@ function build_slicer() {
         mkdir -p Snapmaker_Orca
         cd Snapmaker_Orca
         # remove previously built app
-        rm -rf "./Snapmaker Orca.app"
+        rm -rf "./Snapmaker Orca Mod.app"
         # determine source app path (handle both space and underscore names)
-        APP_SOURCE_PATH="../src$BUILD_DIR_CONFIG_SUBDIR/Snapmaker Orca.app"
+        APP_SOURCE_PATH="../src$BUILD_DIR_CONFIG_SUBDIR/Snapmaker Orca Mod.app"
+        if [ ! -d "$APP_SOURCE_PATH" ]; then
+            APP_SOURCE_PATH="../src$BUILD_DIR_CONFIG_SUBDIR/Snapmaker Orca.app"
+        fi
         if [ ! -d "$APP_SOURCE_PATH" ]; then
             APP_SOURCE_PATH="../src$BUILD_DIR_CONFIG_SUBDIR/Snapmaker_Orca.app"
         fi
