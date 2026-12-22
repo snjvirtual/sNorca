@@ -24,5 +24,12 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 - Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
 - Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
 
+## Printer control for AI models (tools/slicer-mcp)
+
+A Python MCP server, not part of the slicer build. It slices through either mod's
+command line, talks to the Snapmaker U1 (Moonraker) and Bambu printers (LAN mode),
+reads their cameras, and includes a chat loop for local models. Print start,
+resume and cancel need a person's approval. Setup: tools/slicer-mcp/README.md.
+
 ## Verification
 - Fuzzy skin speed and painted ironing have not been compiled or tested yet.

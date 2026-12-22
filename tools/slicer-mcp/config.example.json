@@ -1,0 +1,12 @@
+{
+  "model_dirs": ["~/Downloads", "~/3D"],
+  "approval": "dialog",
+  "slicers": {
+    "snapmaker": {},
+    "bambu": {}
+  },
+  "printers": {
+    "u1": { "type": "snapmaker_u1", "host": "192.168.1.50" },
+    "bambu": { "type": "bambu", "host": "192.168.1.51", "serial": "PRINTER_SERIAL", "access_code": "ACCESS_CODE" }
+  }
+}
