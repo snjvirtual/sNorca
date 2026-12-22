@@ -196,13 +196,13 @@ void GLGizmoSeam::on_render_input_window(float x, float y, float bottom_limit)
 
     ImGui::AlignTextToFramePadding();
     m_imgui->text(m_desc.at("cursor_type"));
-    std::array<wchar_t, 2> tool_ids = { ImGui::CircleButtonIcon, ImGui::SphereButtonIcon };
-    std::array<wchar_t, 2> icons;
+    std::array<wchar_t, 3> tool_ids = { ImGui::CircleButtonIcon, ImGui::SphereButtonIcon, ImGui::FillButtonIcon };
+    std::array<wchar_t, 3> icons;
     if (m_is_dark_mode)
-        icons = { ImGui::CircleButtonDarkIcon, ImGui::SphereButtonDarkIcon};
+        icons = { ImGui::CircleButtonDarkIcon, ImGui::SphereButtonDarkIcon, ImGui::FillButtonDarkIcon};
     else
-        icons = { ImGui::CircleButtonIcon, ImGui::SphereButtonIcon };
-    std::array<wxString, 2> tool_tips = { _L("Circle"), _L("Sphere")};
+        icons = { ImGui::CircleButtonIcon, ImGui::SphereButtonIcon, ImGui::FillButtonIcon };
+    std::array<wxString, 3> tool_tips = { _L("Circle"), _L("Sphere"), _L("Fill")};
     for (int i = 0; i < tool_ids.size(); i++) {
         std::string  str_label = std::string("##");
         std::wstring btn_name = icons[i] + boost::nowide::widen(str_label);
@@ -248,6 +248,9 @@ void GLGizmoSeam::on_render_input_window(float x, float y, float bottom_limit)
     } else if (m_current_tool == ImGui::SphereButtonIcon) {
         m_cursor_type = TriangleSelector::CursorType::SPHERE;
         m_tool_type = ToolType::BRUSH;
+    } else if (m_current_tool == ImGui::FillButtonIcon) {
+        // Surface fill: click a triangle to fill its connected, similar-angle surface with seam paint.
+        m_tool_type = ToolType::SMART_FILL;
     }
 
     ImGui::AlignTextToFramePadding();
