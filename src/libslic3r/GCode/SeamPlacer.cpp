@@ -1070,31 +1070,144 @@ static bool pick_painted_seam_point(std::vector<SeamCandidate> &perimeter_points
   return true;
 }
 
-// Seam of a loop on a layer with seam paint.
-static Point painted_layer_seam(const PrintObjectSeamData::LayerSeams &layer, const ExtrusionLoop &loop) {
-  Point  result = loop.first_point();
-  double best   = sqr(scaled<double>(3.0));
-  bool   found  = false;
-  auto consider = [&](const Vec3f &target) {
-    const Point point = Point::new_scale(target.x(), target.y());
-    const Point foot  = loop.get_closest_path_and_point(point, false).foot_pt;
-    const double distance = (foot - point).cast<double>().squaredNorm();
-    if (distance < best) {
+// Seam of a loop on a layer with seam paint. In order of priority:
+// 1. the random seam picked inside the painted area, for the painted wall and the walls stacked behind it,
+// 2. a point with fuzzy skin,
+// 3. a sharp corner, turning by 90 degrees or more,
+// 4. the point of the loop nearest to the painted area.
+// Within 2 and 3 the point nearest to the painted area wins. Blocked areas are avoided by 2 and 3.
+static Point painted_layer_seam(const PrintObjectSeamData::LayerSeams &layer, const ExtrusionLoop &loop, const Layer &print_layer) {
+  Points points;
+  float  width = 0.f;
+  bool   fuzzy_loop = false;
+  for (const ExtrusionPath &path : loop.paths) {
+    width = std::max(width, path.width);
+    fuzzy_loop |= path.is_fuzzy_skin;
+    for (const auto &p : path.polyline.points) {
+      const Point point(p.x(), p.y());
+      if (points.empty() || points.back() != point)
+        points.push_back(point);
+    }
+  }
+  if (points.size() > 1 && points.front() == points.back())
+    points.pop_back();
+  if (points.empty())
+    return loop.first_point();
+
+  int    wall_loops = 1;
+  double thickness  = 0.;
+  for (const LayerRegion *layerm : print_layer.regions()) {
+    const PrintRegionConfig &config = layerm->region().config();
+    wall_loops = std::max(wall_loops, config.wall_loops.value);
+    thickness  = std::max(thickness, config.fuzzy_skin_thickness.value);
+  }
+
+  // 1. Is the loop the painted wall, or one stacked behind it?
+  {
+    double best = sqr(scaled<double>(wall_loops * width * 1.1 + thickness));
+    Point  result;
+    bool   found = false;
+    for (const Vec3f &seam : layer.painted_seams) {
+      const Point  target   = Point::new_scale(seam.x(), seam.y());
+      const Point  foot     = loop.get_closest_path_and_point(target, false).foot_pt;
+      const double distance = (foot - target).cast<double>().squaredNorm();
+      if (distance <= best) {
+        best   = distance;
+        result = foot;
+        found  = true;
+      }
+    }
+    if (found)
+      return result;
+  }
+
+  auto distance_to_paint = [&](const Point &point) {
+    const Vec2f p    = unscaled<float>(point);
+    float       best = std::numeric_limits<float>::max();
+    for (const Vec3f &anchor : layer.paint_anchors)
+      best = std::min(best, (anchor.head<2>() - p).squaredNorm());
+    return best;
+  };
+  auto blocked = [&](const Point &point) {
+    const Vec2f p = unscaled<float>(point);
+    for (const Vec3f &position : layer.blocked_points)
+      if ((position.head<2>() - p).squaredNorm() < sqr(width))
+        return true;
+    return false;
+  };
+  Point  result;
+  float  best  = std::numeric_limits<float>::max();
+  bool   found = false;
+  auto consider = [&](const Point &point) {
+    const float distance = distance_to_paint(point);
+    if (distance < best && !blocked(point)) {
       best   = distance;
-      result = foot;
+      result = point;
       found  = true;
     }
   };
-  // The painted wall itself, or a wall stacked behind it, takes the seam picked on the paint.
-  for (const Vec3f &seam : layer.painted_seams)
-    consider(seam);
+
+  // 2. Fuzzy skin. The flag is per loop, so a partly fuzzy loop is narrowed down by the fuzzy regions.
+  if (fuzzy_loop) {
+    Polygons slices;
+    for (const LayerRegion *layerm : print_layer.regions()) {
+      const PrintRegionConfig &config = layerm->region().config();
+      if (config.fuzzy_skin.value != FuzzySkinType::None)
+        for (const Surface &surface : layerm->slices.surfaces)
+          polygons_append(slices, to_polygons(surface.expolygon));
+    }
+    const ExPolygons area = union_ex(offset(slices, float(scaled<double>(thickness + 0.1))));
+    Point last;
+    bool  first = true;
+    for (const Point &point : points) {
+      // Fuzzy loops are very dense, one candidate every 0.2 mm is plenty.
+      if (!first && (point - last).cast<double>().squaredNorm() < sqr(scaled<double>(0.2)))
+        continue;
+      first = false;
+      last  = point;
+      for (const ExPolygon &expolygon : area)
+        if (expolygon.contains(point)) {
+          consider(point);
+          break;
+        }
+    }
+    if (found)
+      return result;
+  }
+
+  // 3. Sharp corners. Directions are measured over at least 0.2 mm, to ignore tiny jogs.
+  const size_t count = points.size();
+  for (size_t i = 0; i < count; ++i) {
+    auto direction = [&](int step) -> Vec2d {
+      Vec2d delta = Vec2d::Zero();
+      for (size_t n = 1; n < count; ++n) {
+        const size_t j = step > 0 ? (i + n) % count : (i + count - n) % count;
+        delta = unscale(points[j]) - unscale(points[i]);
+        if (delta.norm() >= 0.2)
+          break;
+      }
+      return delta.normalized();
+    };
+    // Turning by 90 degrees or more, with one degree of tolerance: the two legs meet at 91 degrees or less.
+    if (direction(-1).dot(direction(1)) >= -0.02)
+      consider(points[i]);
+  }
   if (found)
     return result;
-  // A loop which cannot reach the paint takes its point nearest to the painted area.
-  best = std::numeric_limits<double>::max();
-  for (const Vec3f &anchor : layer.paint_anchors)
-    consider(anchor);
-  return result;
+
+  // 4. Nearest to the painted area.
+  Point  nearest = points.front();
+  double nearest_distance = std::numeric_limits<double>::max();
+  for (const Vec3f &anchor : layer.paint_anchors) {
+    const Point  target   = Point::new_scale(anchor.x(), anchor.y());
+    const Point  foot     = loop.get_closest_path_and_point(target, false).foot_pt;
+    const double distance = (foot - target).cast<double>().squaredNorm();
+    if (distance < nearest_distance) {
+      nearest_distance = distance;
+      nearest          = foot;
+    }
+  }
+  return nearest;
 }
 
 // picks random seam point uniformly, respecting enforcers blockers and overhang avoidance.
@@ -1661,6 +1774,10 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
                             }
                             if (painted_random)
                                 for (const SeamCandidate &candidate : layer_perimeter_points)
+                                    if (candidate.type == EnforcedBlockedSeamPoint::Blocked)
+                                        layers[layer_idx].blocked_points.push_back(candidate.position);
+                            if (painted_random)
+                                for (const SeamCandidate &candidate : layer_perimeter_points)
                                     if (candidate.type == EnforcedBlockedSeamPoint::Enforced &&
                                         (layers[layer_idx].paint_anchors.empty() || (candidate.position - layers[layer_idx].paint_anchors.back()).norm() >= 1.f))
                                         layers[layer_idx].paint_anchors.push_back(candidate.position);
@@ -1709,7 +1826,7 @@ void SeamPlacer::place_seam(const Layer *layer, ExtrusionLoop &loop,
       m_seam_per_object.find(layer->object())->second.layers[layer_index];
 
   if (!layer_perimeters.paint_anchors.empty()) {
-      const Point  target  = painted_layer_seam(layer_perimeters, loop);
+      const Point  target  = painted_layer_seam(layer_perimeters, loop, *layer);
       const size_t nearest = find_closest_point(*layer_perimeters.points_tree.get(),
                                                 to_3d(Vec2f(unscaled<float>(target)), float(unscaled_z)));
       overhang = layer_perimeters.points[nearest].unsupported_dist;
