@@ -20,7 +20,7 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 
 ## Features
 - Update check points at this repo's releases. No releases are published yet.
-- Seam paint: brush and fill tools. Sanji's priority on layers with painted area, per loop, in every seam mode: (1) random inside the painted area, with walls stacked behind following it, (2) a point with fuzzy skin, (3) a sharp corner (90 degrees or more), (4) nearest to the painted area. Ties in 2 and 3 go to the point nearest the paint. Layers without paint follow the configured mode (SeamPlacer.cpp: pick_painted_seam_point, painted_layer_seam).
+- Seam paint: brush and fill tools. All our seam placement changes live in the seam position mode "Smart Random" (spSmartRandom, config value smart_random). Every other mode, including Random, treats seam paint as upstream does. Smart Random is Random, except on layers with painted area, per loop: (1) random inside the paint, walls behind follow, (2) fuzzy skin, (3) sharp corner (90 degrees or more), (4) nearest to the paint (SeamPlacer.cpp: pick_painted_seam_point, painted_layer_seam).
 - Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
 - Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
 
