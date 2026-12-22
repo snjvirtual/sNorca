@@ -44,6 +44,15 @@ enum class EnforcerBlockerType : int16_t {
     ExtruderMax = 255
 };
 
+// Fuzzy skin paint states 1..FUZZY_SKIN_AREA_COUNT are areas with their own fuzzy skin settings.
+constexpr int FUZZY_SKIN_AREA_COUNT = 4;
+// Seam paint states above ENFORCER and BLOCKER: the seam goes on the painted surface, placed with this method.
+constexpr int SEAM_PAINT_ALIGNED    = 3;
+constexpr int SEAM_PAINT_BACK       = 4;
+constexpr int SEAM_PAINT_RANDOM     = 5;
+constexpr int SEAM_PAINT_NEAREST    = 6;
+constexpr int SEAM_PAINT_TYPE_COUNT = 4;
+
 // Type alias for the state mapping array to improve code readability
 using EnforcerBlockerStateMap = std::array<EnforcerBlockerType, (size_t)EnforcerBlockerType::ExtruderMax + 1>;
 

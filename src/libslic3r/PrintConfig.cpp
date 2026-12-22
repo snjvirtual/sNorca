@@ -3102,6 +3102,66 @@ void PrintConfigDef::init_fff_params()
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.3));
 
+    def = this->add("fuzzy_skin_thickness_area2", coFloat);
+    def->label = L("Area 2 fuzzy skin thickness");
+    def->category = L("Others");
+    def->tooltip = L("Fuzzy skin thickness on surfaces painted as area 2. Set to 0 to use the normal fuzzy skin thickness.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->max = 1;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("fuzzy_skin_point_distance_area2", coFloat);
+    def->label = L("Area 2 fuzzy skin point distance");
+    def->category = L("Others");
+    def->tooltip = L("Fuzzy skin point distance on surfaces painted as area 2. Set to 0 to use the normal fuzzy skin point distance.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->max = 5;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("fuzzy_skin_thickness_area3", coFloat);
+    def->label = L("Area 3 fuzzy skin thickness");
+    def->category = L("Others");
+    def->tooltip = L("Fuzzy skin thickness on surfaces painted as area 3. Set to 0 to use the normal fuzzy skin thickness.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->max = 1;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("fuzzy_skin_point_distance_area3", coFloat);
+    def->label = L("Area 3 fuzzy skin point distance");
+    def->category = L("Others");
+    def->tooltip = L("Fuzzy skin point distance on surfaces painted as area 3. Set to 0 to use the normal fuzzy skin point distance.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->max = 5;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("fuzzy_skin_thickness_area4", coFloat);
+    def->label = L("Area 4 fuzzy skin thickness");
+    def->category = L("Others");
+    def->tooltip = L("Fuzzy skin thickness on surfaces painted as area 4. Set to 0 to use the normal fuzzy skin thickness.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->max = 1;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("fuzzy_skin_point_distance_area4", coFloat);
+    def->label = L("Area 4 fuzzy skin point distance");
+    def->category = L("Others");
+    def->tooltip = L("Fuzzy skin point distance on surfaces painted as area 4. Set to 0 to use the normal fuzzy skin point distance.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->max = 5;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
     def = this->add("fuzzy_skin_speed", coFloat);
     def->label = L("Fuzzy skin speed");
     def->category = L("Others");

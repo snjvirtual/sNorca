@@ -8,6 +8,23 @@
 
 namespace Slic3r {
 
+// Settings of a painted fuzzy skin area. Area 1 and values left at 0 use the normal fuzzy skin settings.
+static void apply_fuzzy_skin_area(PrintRegionConfig &config, int area)
+{
+    double thickness = 0., point_distance = 0.;
+    switch (area) {
+    case 2: thickness = config.fuzzy_skin_thickness_area2.value; point_distance = config.fuzzy_skin_point_distance_area2.value; break;
+    case 3: thickness = config.fuzzy_skin_thickness_area3.value; point_distance = config.fuzzy_skin_point_distance_area3.value; break;
+    case 4: thickness = config.fuzzy_skin_thickness_area4.value; point_distance = config.fuzzy_skin_point_distance_area4.value; break;
+    default: return;
+    }
+    if (thickness > 0.)
+        config.fuzzy_skin_thickness.value = thickness;
+    if (point_distance > 0.)
+        config.fuzzy_skin_point_distance.value = point_distance;
+}
+
+
 // Add or remove support modifier ModelVolumes from model_object_dst to match the ModelVolumes of model_object_new
 // in the exact order and with the same IDs.
 // It is expected, that the model_object_dst already contains the non-support volumes of model_object_new in the correct order.
@@ -855,6 +872,7 @@ bool verify_update_print_object_regions(
             const PrintRegion &parent_print_region = *region.parent_print_object_region(layer_range);
             PrintRegionConfig  cfg                 = parent_print_region.config();
             cfg.fuzzy_skin.value                   = FuzzySkinType::All;
+            apply_fuzzy_skin_area(cfg, region.area);
             if (cfg != region.region->config()) {
                 // Region configuration changed.
                 if (print_region_ref_cnt(*region.region) == 0) {
@@ -1110,18 +1128,24 @@ static PrintObjectRegions* generate_print_object_regions(
             // so FuzzySkinPaintedRegion has to point to both VolumeRegion and PaintedRegion.
             for (int parent_volume_region_id = 0; parent_volume_region_id < int(layer_range.volume_regions.size()); ++parent_volume_region_id) {
                 if (const PrintObjectRegions::VolumeRegion &parent_volume_region = layer_range.volume_regions[parent_volume_region_id]; parent_volume_region.model_volume->is_model_part() || parent_volume_region.model_volume->is_modifier()) {
-                    PrintRegionConfig cfg = parent_volume_region.region->config();
-                    cfg.fuzzy_skin.value  = FuzzySkinType::All;
-                    layer_range.fuzzy_skin_painted_regions.push_back({FuzzySkinParentType::VolumeRegion, parent_volume_region_id, get_create_region(std::move(cfg))});
+                    for (int area = 1; area <= FUZZY_SKIN_AREA_COUNT; ++area) {
+                        PrintRegionConfig cfg = parent_volume_region.region->config();
+                        cfg.fuzzy_skin.value  = FuzzySkinType::All;
+                        apply_fuzzy_skin_area(cfg, area);
+                        layer_range.fuzzy_skin_painted_regions.push_back({FuzzySkinParentType::VolumeRegion, parent_volume_region_id, get_create_region(std::move(cfg)), area});
+                    }
                 }
             }
 
             for (int parent_painted_regions_id = 0; parent_painted_regions_id < int(layer_range.painted_regions.size()); ++parent_painted_regions_id) {
                 const PrintObjectRegions::PaintedRegion &parent_painted_region = layer_range.painted_regions[parent_painted_regions_id];
 
-                PrintRegionConfig cfg = parent_painted_region.region->config();
-                cfg.fuzzy_skin.value  = FuzzySkinType::All;
-                layer_range.fuzzy_skin_painted_regions.push_back({FuzzySkinParentType::PaintedRegion, parent_painted_regions_id, get_create_region(std::move(cfg))});
+                for (int area = 1; area <= FUZZY_SKIN_AREA_COUNT; ++area) {
+                    PrintRegionConfig cfg = parent_painted_region.region->config();
+                    cfg.fuzzy_skin.value  = FuzzySkinType::All;
+                    apply_fuzzy_skin_area(cfg, area);
+                    layer_range.fuzzy_skin_painted_regions.push_back({FuzzySkinParentType::PaintedRegion, parent_painted_regions_id, get_create_region(std::move(cfg)), area});
+                }
             }
 
             // Sort the regions by parent region::print_object_region_id() to help the slicing algorithm when applying fuzzy skin segmentation.

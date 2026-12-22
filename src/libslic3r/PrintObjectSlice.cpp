@@ -5166,9 +5166,7 @@ void apply_fuzzy_skin_segmentation(PrintObject &print_object, ThrowOnCancel thro
             const PrintObjectRegions::LayerRangeRegions &layer_range = *it_layer_range;
 
             assert(segmentation[layer_idx].size() >= 2);
-            const ExPolygons &fuzzy_skin_segmentation      = segmentation[layer_idx][1];
-            const BoundingBox fuzzy_skin_segmentation_bbox = get_extents(fuzzy_skin_segmentation);
-            if (fuzzy_skin_segmentation.empty())
+            if (std::all_of(segmentation[layer_idx].begin() + 1, segmentation[layer_idx].end(), [](const ExPolygons &area) { return area.empty(); }))
                 continue;
 
             // Split LayerRegions by painted fuzzy skin regions.
@@ -5195,13 +5193,25 @@ void apply_fuzzy_skin_segmentation(PrintObject &print_object, ThrowOnCancel thro
 
                 assert(it_fuzzy_skin_region->parent_print_object_region(layer_range) == &parent_print_region);
 
+                // One FuzzySkinPaintedRegion per painted area overrides this parent.
+                auto it_fuzzy_skin_region_end = std::next(it_fuzzy_skin_region);
+                while (it_fuzzy_skin_region_end != layer_range.fuzzy_skin_painted_regions.cend() &&
+                       it_fuzzy_skin_region_end->parent_print_object_region_id(layer_range) == parent_print_region.print_object_region_id())
+                    ++it_fuzzy_skin_region_end;
+
                 // Update the beginning FuzzySkinPaintedRegion iterator for the next iteration.
-                it_fuzzy_skin_region_begin = std::next(it_fuzzy_skin_region);
+                it_fuzzy_skin_region_begin = it_fuzzy_skin_region_end;
 
                 const BoundingBox parent_layer_region_bbox        = get_extents(parent_layer_region.slices.surfaces);
                 Polygons          layer_region_remaining_polygons = to_polygons(parent_layer_region.slices.surfaces);
-                // Don't trim by self, it is not reliable.
-                if (parent_layer_region_bbox.overlap(fuzzy_skin_segmentation_bbox) && it_fuzzy_skin_region->region != &parent_print_region) {
+                bool              trimmed                         = false;
+                for (; it_fuzzy_skin_region != it_fuzzy_skin_region_end; ++it_fuzzy_skin_region) {
+                    const ExPolygons &fuzzy_skin_segmentation = segmentation[layer_idx][it_fuzzy_skin_region->area];
+                    // Don't trim by self, it is not reliable.
+                    if (fuzzy_skin_segmentation.empty() || it_fuzzy_skin_region->region == &parent_print_region ||
+                        !parent_layer_region_bbox.overlap(get_extents(fuzzy_skin_segmentation)))
+                        continue;
+
                     // Steal from this region.
                     const int  target_region_id = it_fuzzy_skin_region->region->print_object_region_id();
                     ExPolygons stolen           = intersection_ex(parent_layer_region.slices.surfaces, fuzzy_skin_segmentation);
@@ -5217,12 +5227,12 @@ void apply_fuzzy_skin_segmentation(PrintObject &print_object, ThrowOnCancel thro
 
                     // Trim slices of this LayerRegion by the fuzzy skin region.
                     layer_region_remaining_polygons = diff(layer_region_remaining_polygons, fuzzy_skin_segmentation);
-
-                    // Filter out unprintable polygons. Detailed explanation is inside apply_mm_segmentation.
-                    if (!layer_region_remaining_polygons.empty()) {
-                        layer_region_remaining_polygons = opening(union_ex(layer_region_remaining_polygons), scaled<float>(5. * EPSILON), scaled<float>(5. * EPSILON));
-                    }
+                    trimmed                         = true;
                 }
+
+                // Filter out unprintable polygons. Detailed explanation is inside apply_mm_segmentation.
+                if (trimmed && !layer_region_remaining_polygons.empty())
+                    layer_region_remaining_polygons = opening(union_ex(layer_region_remaining_polygons), scaled<float>(5. * EPSILON), scaled<float>(5. * EPSILON));
 
                 if (!layer_region_remaining_polygons.empty()) {
                     ByRegion &dst = by_region[parent_print_region.print_object_region_id()];

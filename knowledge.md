@@ -23,6 +23,8 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 - Seam paint: brush and fill tools. All our seam placement changes live in the seam position mode "Smart Random" (spSmartRandom, config value smart_random). Every other mode, including Random, treats seam paint as upstream does. Smart Random is Random, except on layers with painted area, per loop: (1) random inside the paint, walls behind follow, (2) fuzzy skin, (3) sharp corner (90 degrees or more), (4) nearest to the paint (SeamPlacer.cpp: pick_painted_seam_point, painted_layer_seam).
 - Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
 - Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
+- (Branch per-area-settings) Fuzzy skin areas: paint states 1-4. Areas 2-4 take fuzzy_skin_thickness_areaN and fuzzy_skin_point_distance_areaN (0 = normal setting); speed and noise settings are shared.
+- (Branch per-area-settings) Seam paint types: paint states 3-6 are aligned, back, random, nearest. A loop crossing such paint gets its seam there in any seam position mode (SeamPlacer.cpp: apply_painted_seam_types). Not compiled or tested yet.
 
 ## Verification
 - Fuzzy skin speed and painted ironing have not been compiled or tested yet.

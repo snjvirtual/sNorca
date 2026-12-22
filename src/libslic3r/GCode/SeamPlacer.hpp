@@ -6,6 +6,7 @@
 #include <vector>
 #include <memory>
 #include <atomic>
+#include <array>
 
 #include "libslic3r/libslic3r.h"
 #include "libslic3r/ExtrusionEntity.hpp"
@@ -49,6 +50,10 @@ struct Perimeter {
   // Note that final seam position is not limited to points of the perimeter loop. In theory it can be any position
   // Random position also uses this flexibility to set final seam point position
   bool finalized = false;
+  // Set when seam paint with a placement method covers part of the loop.
+  bool has_paint_type = false;
+  // Painted state to search for the point nearest to the nozzle, 0 if unused.
+  int nearest_paint_type = 0;
   Vec3f final_seam_position = Vec3f::Zero();
 };
 
@@ -74,6 +79,8 @@ struct SeamCandidate {
   float local_ccw_angle;
   EnforcedBlockedSeamPoint type;
   bool central_enforcer; //marks this candidate as central point of enforced segment on the perimeter - important for alignment
+  // Seam paint state of an enforced point with a placement method, 0 otherwise.
+  int paint_type = 0;
 };
 
 struct SeamCandidateCoordinateFunctor {

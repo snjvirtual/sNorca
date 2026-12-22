@@ -304,6 +304,19 @@ struct GlobalModelInfo {
   AABBTreeIndirect::Tree<3, float> enforcers_tree;
   AABBTreeIndirect::Tree<3, float> blockers_tree;
 
+    std::array<indexed_triangle_set, SEAM_PAINT_TYPE_COUNT>             typed;
+    std::array<AABBTreeIndirect::Tree<3, float>, SEAM_PAINT_TYPE_COUNT> typed_trees;
+
+    // Paint state of the placement method painted here, 0 if none.
+    int painted_type(const Vec3f &position, float radius) const
+    {
+        for (int i = 0; i < SEAM_PAINT_TYPE_COUNT; ++i)
+            if (!typed[i].empty() &&
+                AABBTreeIndirect::is_any_triangle_in_radius(typed[i].vertices, typed[i].indices, typed_trees[i], position, radius * radius))
+                return SEAM_PAINT_ALIGNED + i;
+        return 0;
+    }
+
   bool is_enforced(const Vec3f &position, float radius) const {
     if (enforcers.empty()) {
       return false;
@@ -525,6 +538,8 @@ void process_perimeter_polygon(const Polygon &orig_polygon, float z_coord, const
     }
 
     result.points.emplace_back(position, perimeter, local_ccw_angle, type);
+    if (type == EnforcedBlockedSeamPoint::Enforced)
+        result.points.back().paint_type = global_model_info.painted_type(position, perimeter.flow_width);
   }
 
   perimeter.end_index = result.points.size();
@@ -804,9 +819,19 @@ void gather_enforcers_blockers(GlobalModelInfo &result, const PrintObject *po) {
       indexed_triangle_set blockers = mv->seam_facets.get_facets(*mv, EnforcerBlockerType::BLOCKER);
       its_transform(blockers, model_transformation);
       its_merge(result.blockers, blockers);
+
+      // Surfaces painted with a placement method are enforced too.
+      for (int type = 0; type < SEAM_PAINT_TYPE_COUNT; ++type) {
+          indexed_triangle_set painted = mv->seam_facets.get_facets(*mv, EnforcerBlockerType(SEAM_PAINT_ALIGNED + type));
+          its_transform(painted, model_transformation);
+          its_merge(result.typed[type], painted);
+          its_merge(result.enforcers, painted);
+      }
     }
   }
 
+  for (int type = 0; type < SEAM_PAINT_TYPE_COUNT; ++type)
+      result.typed_trees[type] = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(result.typed[type].vertices, result.typed[type].indices);
   result.enforcers_tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(result.enforcers.vertices,
                                                                                       result.enforcers.indices);
   result.blockers_tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(result.blockers.vertices,
@@ -1020,14 +1045,17 @@ size_t pick_nearest_seam_point_index(const std::vector<SeamCandidate> &perimeter
 
 // Picks a random seam on the painted part of a perimeter. Returns false if no point of it is painted.
 // Only stretches with both ends painted are used, so the seam never slides off the paint.
-static bool pick_painted_seam_point(std::vector<SeamCandidate> &perimeter_points, size_t start_index) {
+static bool pick_painted_seam_point(std::vector<SeamCandidate> &perimeter_points, size_t start_index, int paint_type = 0) {
   Perimeter  &perimeter = perimeter_points[start_index].perimeter;
   const size_t end_index = perimeter.end_index;
+  auto on_paint = [paint_type](const SeamCandidate &candidate) {
+    return candidate.type == EnforcedBlockedSeamPoint::Enforced && (paint_type == 0 || candidate.paint_type == paint_type);
+  };
   std::vector<size_t> painted;
   // Overhanging points are used only when nothing else is painted.
   for (float max_overhang : { 0.5f * perimeter.flow_width, std::numeric_limits<float>::max() }) {
     for (size_t index = start_index; index < end_index; ++index)
-      if (perimeter_points[index].type == EnforcedBlockedSeamPoint::Enforced && perimeter_points[index].overhang <= max_overhang)
+      if (on_paint(perimeter_points[index]) && perimeter_points[index].overhang <= max_overhang)
         painted.push_back(index);
     if (!painted.empty())
       break;
@@ -1037,7 +1065,7 @@ static bool pick_painted_seam_point(std::vector<SeamCandidate> &perimeter_points
 
   auto edge_to_next = [&](size_t index) -> Vec3f {
     const SeamCandidate &next = perimeter_points[index + 1 == end_index ? start_index : index + 1];
-    if (next.type != EnforcedBlockedSeamPoint::Enforced)
+    if (!on_paint(next))
       return Vec3f::Zero();
     return next.position - perimeter_points[index].position;
   };
@@ -1208,6 +1236,94 @@ static Point painted_layer_seam(const PrintObjectSeamData::LayerSeams &layer, co
     }
   }
   return nearest;
+}
+
+// Loops crossing seam paint with a placement method get their seam on that paint, placed by the method.
+// The method covering most points of the loop wins. Layers are processed bottom up to keep aligned seams together.
+static void apply_painted_seam_types(std::vector<PrintObjectSeamData::LayerSeams> &layers) {
+  std::vector<Vec3f> previous_aligned;
+  for (PrintObjectSeamData::LayerSeams &layer : layers) {
+    std::vector<SeamCandidate> &points = layer.points;
+    std::vector<Vec3f>          aligned;
+    for (size_t start = 0; start < points.size(); start = points[start].perimeter.end_index) {
+      Perimeter &perimeter = points[start].perimeter;
+      std::array<size_t, SEAM_PAINT_TYPE_COUNT> counts{};
+      for (size_t i = start; i < perimeter.end_index; ++i)
+        if (points[i].paint_type != 0)
+          ++counts[points[i].paint_type - SEAM_PAINT_ALIGNED];
+      const auto largest = std::max_element(counts.begin(), counts.end());
+      if (*largest == 0)
+        continue;
+
+      const int type           = SEAM_PAINT_ALIGNED + int(largest - counts.begin());
+      perimeter.has_paint_type = true;
+      if (type == SEAM_PAINT_NEAREST) {
+        // Picked in place_seam, where the nozzle position is known.
+        perimeter.finalized          = false;
+        perimeter.nearest_paint_type = type;
+        continue;
+      }
+      if (type == SEAM_PAINT_RANDOM) {
+        pick_painted_seam_point(points, start, type);
+        continue;
+      }
+
+      size_t best           = start;
+      bool   found          = false;
+      float  best_score     = 0.f;
+      // Aligned: stay close to an aligned seam of the layer below.
+      if (type == SEAM_PAINT_ALIGNED) {
+        const float limit = SeamPlacer::seam_align_tolerable_dist_factor * perimeter.flow_width;
+        for (size_t i = start; i < perimeter.end_index; ++i) {
+          if (points[i].paint_type != type)
+            continue;
+          for (const Vec3f &seam : previous_aligned) {
+            const float distance = (points[i].position.head<2>() - seam.head<2>()).norm();
+            if (distance <= limit && (!found || distance < best_score)) {
+              best       = i;
+              best_score = distance;
+              found      = true;
+            }
+          }
+        }
+      }
+      // Back: the point furthest back. Aligned without a seam below: a corner, preferably at the back.
+      if (!found)
+        for (size_t i = start; i < perimeter.end_index; ++i) {
+          if (points[i].paint_type != type)
+            continue;
+          float score = points[i].position.y() - points[i].overhang * 1000.f;
+          if (type == SEAM_PAINT_ALIGNED)
+            score -= compute_angle_penalty(points[i].local_ccw_angle) * 1000.f;
+          if (!found || score > best_score) {
+            best       = i;
+            best_score = score;
+            found      = true;
+          }
+        }
+
+      perimeter.seam_index          = best;
+      perimeter.final_seam_position = points[best].position;
+      perimeter.finalized           = true;
+      if (type == SEAM_PAINT_ALIGNED)
+        aligned.push_back(points[best].position);
+    }
+    previous_aligned = std::move(aligned);
+  }
+}
+
+static size_t pick_nearest_painted_point_index(const std::vector<SeamCandidate> &points, size_t start_index, int paint_type,
+                                               const Vec2f &preffered_location) {
+  size_t best     = start_index;
+  float  distance = std::numeric_limits<float>::max();
+  for (size_t i = start_index; i < points[start_index].perimeter.end_index; ++i) {
+    const float current = (points[i].position.head<2>() - preffered_location).squaredNorm();
+    if (points[i].paint_type == paint_type && current < distance) {
+      best     = i;
+      distance = current;
+    }
+  }
+  return best;
 }
 
 // picks random seam point uniformly, respecting enforcers blockers and overhang avoidance.
@@ -1798,6 +1914,8 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
           << "SeamPlacer: align_seam_points : end";
     }
 
+    apply_painted_seam_types(m_seam_per_object[po].layers);
+
 #ifdef DEBUG_FILES
     debug_export_points(m_seam_per_object[po].layers, po->bounding_box(), comparator);
 #endif
@@ -1828,7 +1946,11 @@ void SeamPlacer::place_seam(const Layer *layer, ExtrusionLoop &loop,
   const PrintObjectSeamData::LayerSeams &layer_perimeters =
       m_seam_per_object.find(layer->object())->second.layers[layer_index];
 
-  if (!layer_perimeters.paint_anchors.empty()) {
+  // Loops with a painted placement method keep their own seam.
+  if (!layer_perimeters.paint_anchors.empty() &&
+      !layer_perimeters.points[find_closest_point(*layer_perimeters.points_tree.get(),
+                                                  to_3d(Vec2f(unscaled<float>(loop.first_point())), float(unscaled_z)))]
+           .perimeter.has_paint_type) {
       const Point  target  = painted_layer_seam(layer_perimeters, loop, *layer);
       const size_t nearest = find_closest_point(*layer_perimeters.points_tree.get(),
                                                 to_3d(Vec2f(unscaled<float>(target)), float(unscaled_z)));
@@ -1869,10 +1991,12 @@ void SeamPlacer::place_seam(const Layer *layer, ExtrusionLoop &loop,
     seam_index = perimeter.seam_index;
   } else {
     seam_index =
-        po->config().seam_position == spNearest ?
+        perimeter.nearest_paint_type != 0 ?
+            pick_nearest_painted_point_index(layer_perimeters.points, perimeter.start_index, perimeter.nearest_paint_type, unscaled<float>(last_pos)) :
+            (po->config().seam_position == spNearest ?
                                                 pick_nearest_seam_point_index(layer_perimeters.points, perimeter.start_index,
                                                                               unscaled<float>(last_pos)) :
-                                                perimeter.seam_index;
+                                                perimeter.seam_index);
     seam_position = layer_perimeters.points[seam_index].position;
   }
 

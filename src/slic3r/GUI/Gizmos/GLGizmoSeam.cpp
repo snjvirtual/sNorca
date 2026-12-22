@@ -264,6 +264,21 @@ void GLGizmoSeam::on_render_input_window(float x, float y, float bottom_limit)
     ImGui::BBLDragFloat("##cursor_radius_input", &m_cursor_radius, 0.05f, 0.0f, 0.0f, "%.2f");
 
     ImGui::Separator();
+    m_imgui->text(_L("Paint type"));
+    if (ImGui::RadioButton((_u8L("Prefer")).c_str(), m_paint_type == 1))
+        m_paint_type = 1;
+    ImGui::SameLine();
+    if (ImGui::RadioButton((_u8L("Aligned")).c_str(), m_paint_type == SEAM_PAINT_ALIGNED))
+        m_paint_type = SEAM_PAINT_ALIGNED;
+    ImGui::SameLine();
+    if (ImGui::RadioButton((_u8L("Back")).c_str(), m_paint_type == SEAM_PAINT_BACK))
+        m_paint_type = SEAM_PAINT_BACK;
+    if (ImGui::RadioButton((_u8L("Random")).c_str(), m_paint_type == SEAM_PAINT_RANDOM))
+        m_paint_type = SEAM_PAINT_RANDOM;
+    ImGui::SameLine();
+    if (ImGui::RadioButton((_u8L("Nearest")).c_str(), m_paint_type == SEAM_PAINT_NEAREST))
+        m_paint_type = SEAM_PAINT_NEAREST;
+    ImGui::Separator();
     if (m_c->object_clipper()->get_position() == 0.f) {
         ImGui::AlignTextToFramePadding();
         m_imgui->text(m_desc.at("clipping_of_view"));
@@ -370,6 +385,10 @@ void GLGizmoSeam::update_from_model_object(bool first_update)
     ebt_colors.push_back(GLVolume::NEUTRAL_COLOR);
     ebt_colors.push_back(TriangleSelectorGUI::enforcers_color);
     ebt_colors.push_back(TriangleSelectorGUI::blockers_color);
+    ebt_colors.push_back({0.400f, 0.750f, 0.400f, 1.0f});
+    ebt_colors.push_back({0.950f, 0.650f, 0.200f, 1.0f});
+    ebt_colors.push_back({0.700f, 0.350f, 0.800f, 1.0f});
+    ebt_colors.push_back({0.200f, 0.750f, 0.800f, 1.0f});
     for (const ModelVolume* mv : mo->volumes) {
         if (! mv->is_model_part())
             continue;

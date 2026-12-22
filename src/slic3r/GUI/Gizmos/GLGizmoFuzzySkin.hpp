@@ -26,11 +26,13 @@ protected:
     std::string get_gizmo_leaving_text() const override { return _u8L("Leaving Paint-on fuzzy skin"); }
     std::string get_action_snapshot_name() const override { return _u8L("Paint-on fuzzy skin editing"); }
 
-    EnforcerBlockerType get_left_button_state_type() const override { return EnforcerBlockerType::FUZZY_SKIN; }
+    EnforcerBlockerType get_left_button_state_type() const override { return EnforcerBlockerType(m_area); }
     EnforcerBlockerType get_right_button_state_type() const override { return EnforcerBlockerType::NONE; }
 
     // BBS
     wchar_t                           m_current_tool = 0;
+    // Paint state applied by the left mouse button.
+    int m_area = 1;
 
 private:
     bool on_init() override;

@@ -295,6 +295,8 @@ public:
         int          parent { -1 };
         // Pointer to PrintObjectRegions::all_regions.
         PrintRegion *region { nullptr };
+        // Painted fuzzy skin area, which is also the paint state: 1..FUZZY_SKIN_AREA_COUNT.
+        int          area { 1 };
 
         PrintRegion *parent_print_object_region(const LayerRangeRegions &layer_range) const;
         int          parent_print_object_region_id(const LayerRangeRegions &layer_range) const;

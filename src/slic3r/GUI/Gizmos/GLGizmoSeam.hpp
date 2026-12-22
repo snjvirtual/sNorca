@@ -20,6 +20,9 @@ protected:
     void on_set_state() override;
 
     wchar_t  m_current_tool = 0;
+    // Paint state applied by the left mouse button.
+    int m_paint_type = 1;
+    EnforcerBlockerType get_left_button_state_type() const override { return EnforcerBlockerType(m_paint_type); }
     void on_render_input_window(float x, float y, float bottom_limit) override;
     std::string on_get_name() const override;
     PainterGizmoType get_painter_type() const override;

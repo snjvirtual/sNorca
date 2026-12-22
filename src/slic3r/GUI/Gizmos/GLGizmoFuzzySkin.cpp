@@ -278,6 +278,18 @@ void GLGizmoFuzzySkin::on_render_input_window(float x, float y, float bottom_lim
     }
 
     ImGui::Separator();
+    m_imgui->text(_L("Painted area"));
+    if (ImGui::RadioButton((_u8L("Area") + " 1").c_str(), m_area == 1))
+        m_area = 1;
+    ImGui::SameLine();
+    if (ImGui::RadioButton((_u8L("Area") + " 2").c_str(), m_area == 2))
+        m_area = 2;
+    ImGui::SameLine();
+    if (ImGui::RadioButton((_u8L("Area") + " 3").c_str(), m_area == 3))
+        m_area = 3;
+    if (ImGui::RadioButton((_u8L("Area") + " 4").c_str(), m_area == 4))
+        m_area = 4;
+    ImGui::Separator();
     if (m_c->object_clipper()->get_position() == 0.f) {
         ImGui::AlignTextToFramePadding();
         m_imgui->text(m_desc.at("clipping_of_view"));
@@ -369,6 +381,8 @@ void GLGizmoFuzzySkin::update_from_model_object(bool first_update)
     ebt_colors.push_back(GLVolume::NEUTRAL_COLOR);
     ebt_colors.push_back(TriangleSelectorGUI::enforcers_color);
     ebt_colors.push_back(TriangleSelectorGUI::blockers_color);
+    ebt_colors.push_back({0.400f, 0.750f, 0.400f, 1.0f});
+    ebt_colors.push_back({0.950f, 0.650f, 0.200f, 1.0f});
     for (const ModelVolume *mv : mo->volumes) {
         if (!mv->is_model_part())
             continue;
