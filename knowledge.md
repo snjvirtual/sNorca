@@ -15,9 +15,14 @@ Add extra functionality to this slicer (see the list in the project thread):
 Also: point update checks at this repo's releases, and make installs coexist with the official app on Windows, macOS and Linux.
 
 ## Build
-- See the upstream CLAUDE.md / build scripts in this repo.
-- Every commit must produce compiled builds for macOS, Windows and Linux.
+- For now Sanji compiles macOS only, on their own Mac, with build_release_macos.sh. Threads do not need to compile. Windows and Linux come with the final version.
+- App identity: "Snapmaker Orca Mod", bundle file Snapmaker_Orca_Mod.app, so it installs beside the official app on macOS. Windows and Linux side-by-side naming is not checked yet.
 
-## Status
-- Baseline imported. Update check (VERSION_CHECK_URL in AppConfig.cpp) now points at snjvirtual/sNorca. Not compile-tested yet. Our repo has no releases yet, so the check finds nothing until one is published.
-- No features implemented yet.
+## Features
+- Update check points at this repo's releases. No releases are published yet.
+- Seam paint: brush and fill tools. A painted (enforced) area gets random seam points in Aligned and Rear modes (SeamPlacer.cpp, painted_random). Nearest mode is unchanged.
+- Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
+- Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
+
+## Verification
+- Fuzzy skin speed and painted ironing have not been compiled or tested yet.
