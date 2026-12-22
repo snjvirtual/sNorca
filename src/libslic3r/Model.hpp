@@ -1143,8 +1143,7 @@ private:
         ObjectBase(other),
         name(other.name), source(other.source), m_mesh(other.m_mesh), m_convex_hull(other.m_convex_hull),
         config(other.config), m_type(other.m_type), object(object), m_transformation(other.m_transformation),
-        supported_facets(other.supported_facets), seam_facets(other.seam_facets), mmu_segmentation_facets(other.mmu_segmentation_facets),
-        supported_facets(other.supported_facets), ironing_facets(other.ironing_facets), mmu_segmentation_facets(other.mmu_segmentation_facets),
+        supported_facets(other.supported_facets), seam_facets(other.seam_facets), ironing_facets(other.ironing_facets), mmu_segmentation_facets(other.mmu_segmentation_facets),
         fuzzy_skin_facets(other.fuzzy_skin_facets), cut_info(other.cut_info), text_configuration(other.text_configuration),
         emboss_shape(other.emboss_shape), m_merged_group_id(other.m_merged_group_id)
     {
