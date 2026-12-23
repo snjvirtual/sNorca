@@ -17,7 +17,7 @@
 #include "libslic3r/Model.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/Utils.hpp"
-#include "libslic3r_version.h"
+#include "common_func/common_func.hpp"
 #include "slic3r/Utils/McpServer.hpp"
 
 #include "GLToolbar.hpp"
