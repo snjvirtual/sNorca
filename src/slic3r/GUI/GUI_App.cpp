@@ -2,6 +2,7 @@
 #include "libslic3r/AllowlistManager.hpp"
 #include "libslic3r/FilamentHotBedNozzleRules.hpp"
 #include "GUI_App.hpp"
+#include "McpConnector.hpp"
 #include "GUI_Init.hpp"
 #include "WidgetInspector.hpp"
 #include "GUI_ObjectList.hpp"
@@ -1252,6 +1253,7 @@ void GUI_App::post_init()
            }
         }
     }
+    McpConnector::start_if_enabled();
     BOOST_LOG_TRIVIAL(info) << "finished post_init";
 //BBS: remove the single instance currently
 #ifdef _WIN32

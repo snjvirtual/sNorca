@@ -250,6 +250,10 @@ set(SLIC3R_GUI_SOURCES
     GUI/HMSPanel.cpp
     GUI/HMSPanel.hpp
     GUI/HttpServer.cpp
+    GUI/McpConnector.cpp
+    GUI/McpConnector.hpp
+    Utils/McpServer.cpp
+    Utils/McpServer.hpp
     GUI/HttpServer.hpp
     GUI/I18N.cpp
     GUI/I18N.hpp

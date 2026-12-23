@@ -63,6 +63,7 @@
 #include "FlowTypeHelper.hpp"
 #include "UnsavedChangesDialog.hpp"
 #include "MsgDialog.hpp"
+#include "McpConnector.hpp"
 #include "Notebook.hpp"
 #include "GUI_Factories.hpp"
 #include "GUI_ObjectList.hpp"
@@ -1032,6 +1033,9 @@ void MainFrame::shutdown(bool isRecreate)
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "MainFrame::shutdown enter";
     m_shutting_down = true;
+    // Stop AI tool calls before the windows they use go away.
+    if (!isRecreate)
+        McpConnector::stop();
     // BBS: backup
     Slic3r::set_backup_callback(nullptr);
 #ifdef _WIN32
@@ -2421,6 +2425,9 @@ static wxMenu* generate_help_menu()
         if (canvas)
             canvas->set_as_dirty();
         });
+
+    append_menu_item(helpMenu, wxID_ANY, _L("AI Connector (MCP)"), _L("Let AI assistants use this app and your printer"),
+        [](wxCommandEvent&) { McpConnector::show_dialog(wxGetApp().mainframe); });
 
     // Report a bug
     //append_menu_item(helpMenu, wxID_ANY, _L("Report Bug(TODO)"), _L("Report a bug of Snapmaker Orca"),

@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 import sys
+from contextlib import AsyncExitStack
 from urllib import error, request
 
 from mcp import Client, StdioServerParameters
@@ -28,6 +29,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                         help="OpenAI-compatible endpoint (default %(default)s)")
     parser.add_argument("--model", default=os.environ.get("SLICER_LLM_MODEL", "local-agent"))
     parser.add_argument("--api-key", default=os.environ.get("SLICER_LLM_KEY"))
+    parser.add_argument("--url", action="append", default=[],
+                        help="use a running app's AI connector address instead of this server (repeat for both apps)")
     parser.add_argument("--vision", action="store_true", help="the model can look at camera pictures")
     parser.add_argument("prompt", nargs="*", help="one request; leave out for an interactive chat")
 
@@ -47,7 +50,7 @@ def complete(args, messages: list, tools: list) -> dict:
         raise RuntimeError(f"Cannot reach the model server at {args.base_url}: {exc}") from exc
 
 
-async def turn(args, client: Client, messages: list, tools: list) -> str:
+async def turn(args, owners: dict, messages: list, tools: list) -> str:
     """Let the model call tools until it answers in words."""
     for _ in range(MAX_STEPS):
         reply = await asyncio.to_thread(complete, args, messages, tools)
@@ -63,7 +66,8 @@ async def turn(args, client: Client, messages: list, tools: list) -> str:
                 raw = call["function"].get("arguments") or "{}"
                 arguments = json.loads(raw) if isinstance(raw, str) else raw
                 print(f"  > {name} {json.dumps(arguments)}", file=sys.stderr)
-                result = await client.call_tool(name, arguments)
+                client, tool_name = owners[name]
+                result = await client.call_tool(tool_name, arguments)
                 parts = []
                 for block in result.content:
                     if block.type == "text":
@@ -87,15 +91,23 @@ async def turn(args, client: Client, messages: list, tools: list) -> str:
 
 
 async def session(args) -> None:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "slicer_mcp", "serve"], env=dict(os.environ))
-    async with Client(params) as client:
-        listed = await client.list_tools()
-        tools = [{"type": "function", "function": {"name": t.name, "description": t.description or "",
-                                                   "parameters": t.input_schema}} for t in listed.tools]
+    targets = args.url or [StdioServerParameters(command=sys.executable, args=["-m", "slicer_mcp", "serve"],
+                                                 env=dict(os.environ))]
+    async with AsyncExitStack() as stack:
+        tools, owners = [], {}
+        for number, target in enumerate(targets, 1):
+            client = await stack.enter_async_context(Client(target))
+            for t in (await client.list_tools()).tools:
+                # Both apps have the same tool names, so number them when there are two.
+                name = f"app{number}_{t.name}" if len(targets) > 1 else t.name
+                owners[name] = (client, t.name)
+                label = f"[app{number}] " if len(targets) > 1 else ""
+                tools.append({"type": "function", "function": {
+                    "name": name, "description": label + (t.description or ""), "parameters": t.input_schema}})
         messages = [{"role": "system", "content": SYSTEM}]
         if args.prompt:
             messages.append({"role": "user", "content": " ".join(args.prompt)})
-            print(await turn(args, client, messages, tools))
+            print(await turn(args, owners, messages, tools))
             return
         print(f"{args.model} with {len(tools)} tools. Type a request, or Ctrl-D to quit.")
         while True:
@@ -106,7 +118,7 @@ async def session(args) -> None:
             if text:
                 messages.append({"role": "user", "content": text})
                 try:
-                    print(await turn(args, client, messages, tools))
+                    print(await turn(args, owners, messages, tools))
                 except RuntimeError as exc:
                     print(exc)
 

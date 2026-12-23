@@ -321,6 +321,15 @@ public:
     // MQTTS message handler
     void on_mqtt_tls_message_arrived(const std::string& topic, const std::string& payload);
 
+    // Any Moonraker method over the current connection (LAN or account), for the AI connector.
+    bool mcp_request(const std::string& method,
+                     const nlohmann::json& params,
+                     std::function<void(const nlohmann::json& response)> callback,
+                     std::function<void()> timeout_callback)
+    {
+        return send_to_request(method, params, true, callback, timeout_callback);
+    }
+
 private:
     // Helper methods for MQTT communication
     bool send_to_request(const std::string& method,

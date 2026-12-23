@@ -73,6 +73,15 @@ Drop `--vision` for a text-only model. `SLICER_LLM_URL`, `SLICER_LLM_MODEL` and
 Apps that want a URL can use `slicer-mcp serve --http` (this computer only,
 `http://127.0.0.1:8765/mcp`).
 
+## Using the apps' built-in connector
+
+Both mod apps can also serve MCP themselves (see `docs/ai-connector.md`), using the
+printer the app is connected to. To give a local model that instead of this server:
+
+```bash
+slicer-mcp chat --url http://127.0.0.1:13640/mcp/TOKEN --url http://127.0.0.1:13641/mcp/TOKEN
+```
+
 ## Approving prints
 
 Starting, resuming and cancelling a print ask you first, in a dialog on this

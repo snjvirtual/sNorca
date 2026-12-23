@@ -31,5 +31,11 @@ command line, talks to the Snapmaker U1 (Moonraker) and Bambu printers (LAN mode
 reads their cameras, and includes a chat loop for local models. Print start,
 resume and cancel need a person's approval. Setup: tools/slicer-mcp/README.md.
 
+## AI connector
+
+The app can serve MCP on 127.0.0.1 (Help > AI Connector), off by default.
+`src/slic3r/Utils/McpServer.*` is the protocol server (same file in both mods),
+`src/slic3r/GUI/McpConnector.*` holds the tools. See docs/ai-connector.md.
+
 ## Verification
 - Fuzzy skin speed and painted ironing have not been compiled or tested yet.
