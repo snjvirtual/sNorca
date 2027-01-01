@@ -2160,6 +2160,9 @@ void TriangleSelectorPatch::render(ImGuiWrapper* imgui, const Transform3d& matri
                         continue;
                     color = m_ebt_colors[color_idx];
                 }
+                // Nothing to draw, and it must not cover what is behind it.
+                if (color.a() <= 0.f)
+                    continue;
                 //to make black not too hard too see
                 ColorRGBA new_color = adjust_color_for_rendering(color);
                 shader->set_uniform("uniform_color", new_color);

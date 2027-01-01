@@ -195,6 +195,11 @@ public:
                                                                            FillLightning::Generator* lightning_generator) const;
     void 					make_ironing(const Polygons *painted = nullptr);
 
+    // Areas of the layer with a texture that has its own print speed, in mm/s.
+    std::vector<std::pair<double, ExPolygons>> texture_speeds;
+    // Where the relief of a texture hangs over the layer below, but the model itself does not. Gets no support.
+    Polygons                                   texture_overhangs;
+
     void                    export_region_slices_to_svg(const char *path) const;
     void                    export_region_fill_surfaces_to_svg(const char *path) const;
     // Export to "out/LayerRegion-name-%d.svg" with an increasing index with every export.

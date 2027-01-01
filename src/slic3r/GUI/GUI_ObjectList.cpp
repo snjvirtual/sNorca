@@ -2663,6 +2663,13 @@ void ObjectList::del_info_item(const int obj_idx, InfoItemType type)
             mv->fuzzy_skin_facets.reset();
         break;
 
+    case InfoItemType::SurfaceTexture:
+        cnv->get_gizmos_manager().reset_all_states();
+        Plater::TakeSnapshot(plater, _u8L("Remove surface textures"));
+        for (ModelVolume* mv : (*m_objects)[obj_idx]->volumes)
+            mv->texture_facets.reset();
+        break;
+
     // BBS: remove Sinking
     case InfoItemType::Undef : assert(false); break;
     }
@@ -3601,10 +3608,12 @@ void ObjectList::part_selection_changed()
                     //case InfoItemType::CustomSeam:
                     case InfoItemType::MmSegmentation:
                     case InfoItemType::FuzzySkin:
+                    case InfoItemType::SurfaceTexture:
                     {
                         GLGizmosManager::EType gizmo_type = info_type == InfoItemType::CustomSupports ? GLGizmosManager::EType::FdmSupports :
                                                             /*info_type == InfoItemType::CustomSeam ? GLGizmosManager::EType::Seam :*/
                                                             info_type == InfoItemType::FuzzySkin        ? GLGizmosManager::EType::FuzzySkin :
+                                                            info_type == InfoItemType::SurfaceTexture   ? GLGizmosManager::EType::SurfaceTexture :
                                                             GLGizmosManager::EType::MmSegmentation;
                         GLGizmosManager& gizmos_mgr = wxGetApp().plater()->get_view3D_canvas3D()->get_gizmos_manager();
                         if (gizmos_mgr.get_current_type() != gizmo_type)
@@ -3825,6 +3834,32 @@ void ObjectList::update_info_items(size_t obj_idx, wxDataViewItemArray* selectio
                     // it's need to be deleted from selection array, if it was there
                     selections->Remove(item);
                     // Select item_obj, if info_item doesn't exist for item anymore, but was selected
+                    if (selections->Index(item_obj) == wxNOT_FOUND) selections->Add(item_obj);
+                }
+            } else
+                Select(item_obj);
+        }
+    }
+
+    // Surface textures
+    {
+        wxDataViewItem item = m_objects_model->GetInfoItemByType(item_obj, InfoItemType::SurfaceTexture);
+        bool shows = item.IsOk();
+        bool should_show = printer_technology() == ptFFF &&
+            std::any_of(model_object->volumes.begin(), model_object->volumes.end(), [](const ModelVolume *mv) { return !mv->texture_facets.empty(); });
+
+        if (!shows && should_show) {
+            m_objects_model->AddInfoChild(item_obj, InfoItemType::SurfaceTexture);
+            Expand(item_obj);
+            if (added_object)
+                wxGetApp().notification_manager()->push_updated_item_info_notification(InfoItemType::SurfaceTexture);
+        } else if (shows && !should_show) {
+            if (!selections) Unselect(item);
+            m_objects_model->Delete(item);
+            if (selections) {
+                if (selections->Index(item) != wxNOT_FOUND) {
+                    selections->Remove(item);
+                    // Select the object instead of its removed entry.
                     if (selections->Index(item_obj) == wxNOT_FOUND) selections->Add(item_obj);
                 }
             } else

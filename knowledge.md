@@ -23,6 +23,13 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 - Seam paint: brush and fill tools. All our seam placement changes live in the seam position mode "Smart Random" (spSmartRandom, config value smart_random). Every other mode, including Random, treats seam paint as upstream does. Smart Random is Random, except on layers with painted area, per loop: (1) random inside the paint, walls behind follow, (2) fuzzy skin, (3) sharp corner (90 degrees or more), (4) nearest to the paint (SeamPlacer.cpp: pick_painted_seam_point, painted_layer_seam).
 - Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
 - Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
+- Surface textures: paint a relief on any surface, up to 8 textures per object (gizmo GLGizmoSurfaceTexture, after the ironing paint in the toolbar). 23 patterns plus imported images.
+  - Engine: src/libslic3r/Feature/SurfaceTexture, the same files in both mods. SurfaceTexture.cpp has the patterns, the mapping and the preview mesh; SurfaceTextureSlicing.cpp applies the relief.
+  - Data: paint in texture_facets on ModelVolume (state = texture slot, 3MF attribute paint_texture). Settings in the object option surface_textures, one text with all slots; images are packed into it, reduced to 256 px.
+  - Seamless: a wall that goes all the way around is unrolled by arc length, and size and rotation are nudged so that a whole number of repeats fits.
+  - Slicing: the relief changes the slices at the end of PrintObject::slice(), so all walls and infill follow it. Walls move along their normal. Flat tops are cut in layer steps. Faces that look down stay smooth. The first layer stays smooth unless asked.
+  - Supports: overhangs that exist only because of the relief are added to the support blockers (append_texture_overhangs).
+  - Speed: a texture can have its own speed for the outer wall and top surface (ExtrusionPath::texture_speed). Overhang slowdown still applies.
 
 ## Printer control for AI models (tools/slicer-mcp)
 

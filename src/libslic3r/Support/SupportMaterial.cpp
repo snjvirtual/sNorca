@@ -1,3 +1,4 @@
+#include "libslic3r/Feature/SurfaceTexture/SurfaceTexture.hpp"
 #include "ClipperUtils.hpp"
 #include "ExtrusionEntity.hpp"
 #include "ExtrusionEntityCollection.hpp"
@@ -1332,6 +1333,7 @@ struct SupportAnnotations
         // Append custom supports.
         object.project_and_append_custom_facets(false, EnforcerBlockerType::ENFORCER, enforcers_layers);
         object.project_and_append_custom_facets(false, EnforcerBlockerType::BLOCKER, blockers_layers);
+        append_texture_overhangs(object, blockers_layers);
 
         // Expand the blocker a bit. Custom blockers produce strips
         // spanning just the projection between the two slices.

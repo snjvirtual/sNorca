@@ -1,3 +1,4 @@
+#include "Feature/SurfaceTexture/SurfaceTexture.hpp"
 #include "Layer.hpp"
 #include "ClipperUtils.hpp"
 #include "Print.hpp"
@@ -296,6 +297,7 @@ void Layer::make_perimeters()
 	            }
 	        }
 	    }
+    apply_texture_speeds(*this, true);
     BOOST_LOG_TRIVIAL(trace) << "Generating perimeters for layer " << this->id() << " - Done";
 }
 

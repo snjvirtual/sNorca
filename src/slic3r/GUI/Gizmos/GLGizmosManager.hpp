@@ -85,6 +85,7 @@ public:
         Seam,
         FuzzySkin,
         Ironing,
+        SurfaceTexture,
         MmSegmentation,
         Emboss,
         Svg,

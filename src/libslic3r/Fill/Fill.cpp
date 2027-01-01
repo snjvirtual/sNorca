@@ -1,4 +1,5 @@
 #include <assert.h>
+#include "../Feature/SurfaceTexture/SurfaceTexture.hpp"
 #include "AABBTreeLines.hpp"
 #include <stdio.h>
 #include <memory>
@@ -1334,6 +1335,7 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
 	    for (size_t i = 0; i < layerm->fills.entities.size(); ++ i)
     	    assert(dynamic_cast<ExtrusionEntityCollection*>(layerm->fills.entities[i]) != nullptr);
 #endif
+    apply_texture_speeds(*this, false);
 }
 /**
  * Generate sparse-infill polylines for anchoring/analysis purposes.

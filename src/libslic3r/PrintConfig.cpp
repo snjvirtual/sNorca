@@ -3102,6 +3102,13 @@ void PrintConfigDef::init_fff_params()
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.3));
 
+    // Settings of the painted relief textures of an object, see Feature/SurfaceTexture. Written by the texture gizmo.
+    def = this->add("surface_textures", coString);
+    def->label = L("Surface textures");
+    def->mode = comDevelop;
+    def->cli = ConfigOptionDef::nocli;
+    def->set_default_value(new ConfigOptionString(""));
+
     def = this->add("fuzzy_skin_speed", coFloat);
     def->label = L("Fuzzy skin speed");
     def->category = L("Others");

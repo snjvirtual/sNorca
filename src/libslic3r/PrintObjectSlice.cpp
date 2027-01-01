@@ -11,6 +11,7 @@
 #include <numeric>
 #include <sstream>
 #include <tbb/parallel_for.h>
+#include "Feature/SurfaceTexture/SurfaceTexture.hpp"
 #include "BoundingBox.hpp"
 #include "ClipperUtils.hpp"
 #include "ElephantFootCompensation.hpp"
@@ -887,6 +888,10 @@ void PrintObject::slice()
 #endif
     // Detect and process holes that should be converted to polyholes
     this->_transform_hole_to_polyholes();
+
+    // Relief of the painted surface textures.
+    apply_surface_textures(*this, [this]() { m_print->throw_if_canceled(); });
+    m_print->throw_if_canceled();
 
     // BBS: the actual first layer slices stored in layers are re-sorted by volume group and will be used to generate brim
     groupingVolumesForBrim(this, m_layers, firstLayerReplacedBy);

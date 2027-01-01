@@ -159,6 +159,8 @@ public:
     float height;
     // Set on wall paths that had fuzzy skin applied. Selects fuzzy_skin_speed in the G-code generator.
     bool is_fuzzy_skin = false;
+    // Print speed of the surface texture on this path in mm/s, 0 for none.
+    float texture_speed = 0.f;
 
     ExtrusionPath() : mm3_per_mm(-1), width(-1), height(-1), m_role(erNone), m_no_extrusion(false) {}
     ExtrusionPath(ExtrusionRole role) : mm3_per_mm(-1), width(-1), height(-1), m_role(role), m_no_extrusion(false) {}
@@ -175,6 +177,7 @@ public:
     {
         this->inset_idx = rhs.inset_idx;
         this->is_fuzzy_skin = rhs.is_fuzzy_skin;
+        this->texture_speed = rhs.texture_speed;
     }
     ExtrusionPath(ExtrusionPath &&rhs)
         : polyline(std::move(rhs.polyline))
@@ -187,6 +190,7 @@ public:
     {
         this->inset_idx = rhs.inset_idx;
         this->is_fuzzy_skin = rhs.is_fuzzy_skin;
+        this->texture_speed = rhs.texture_speed;
     }
     ExtrusionPath(const Polyline &polyline, const ExtrusionPath &rhs)
         : polyline(polyline)
@@ -199,6 +203,7 @@ public:
     {
         this->inset_idx = rhs.inset_idx;
         this->is_fuzzy_skin = rhs.is_fuzzy_skin;
+        this->texture_speed = rhs.texture_speed;
     }
     ExtrusionPath(Polyline &&polyline, const ExtrusionPath &rhs)
         : polyline(std::move(polyline))
@@ -211,6 +216,7 @@ public:
     {
         this->inset_idx = rhs.inset_idx;
         this->is_fuzzy_skin = rhs.is_fuzzy_skin;
+        this->texture_speed = rhs.texture_speed;
     }
 
     ExtrusionPath& operator=(const ExtrusionPath& rhs) {
@@ -223,6 +229,7 @@ public:
         this->polyline = rhs.polyline;
         this->inset_idx = rhs.inset_idx;
         this->is_fuzzy_skin = rhs.is_fuzzy_skin;
+        this->texture_speed = rhs.texture_speed;
         return *this;
     }
     ExtrusionPath& operator=(ExtrusionPath&& rhs) {
@@ -235,6 +242,7 @@ public:
         this->polyline = std::move(rhs.polyline);
         this->inset_idx = rhs.inset_idx;
         this->is_fuzzy_skin = rhs.is_fuzzy_skin;
+        this->texture_speed = rhs.texture_speed;
         return *this;
     }
 

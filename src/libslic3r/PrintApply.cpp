@@ -77,8 +77,10 @@ static inline void model_volume_list_copy_configs(ModelObject &model_object_dst,
         mv_dst.supported_facets.assign(mv_src.supported_facets);
         assert(mv_dst.seam_facets.id() == mv_src.seam_facets.id());
         assert(mv_dst.ironing_facets.id() == mv_src.ironing_facets.id());
+        assert(mv_dst.texture_facets.id() == mv_src.texture_facets.id());
         mv_dst.seam_facets.assign(mv_src.seam_facets);
         mv_dst.ironing_facets.assign(mv_src.ironing_facets);
+        mv_dst.texture_facets.assign(mv_src.texture_facets);
         assert(mv_dst.mmu_segmentation_facets.id() == mv_src.mmu_segmentation_facets.id());
         mv_dst.mmu_segmentation_facets.assign(mv_src.mmu_segmentation_facets);
         assert(mv_dst.fuzzy_skin_facets.id() == mv_src.fuzzy_skin_facets.id());
@@ -1643,6 +1645,10 @@ Print::ApplyStatus Print::apply(const Model &model, DynamicPrintConfig new_full_
             } else if (model_custom_seam_data_changed(model_object, model_object_new)) {
                 update_apply_status(this->invalidate_step(psGCodeExport));
             }
+            if (model_custom_texture_data_changed(model_object, model_object_new))
+                for (const PrintObjectStatus &print_object_status : print_objects_range)
+                    // The relief is part of the slices.
+                    update_apply_status(print_object_status.print_object->invalidate_step(posSlice));
             if (model_custom_ironing_data_changed(model_object, model_object_new))
                 for (const PrintObjectStatus &print_object_status : print_objects_range)
                     // Ironing extrusions are appended to the fills, so the fills are regenerated as well.

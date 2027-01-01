@@ -2018,6 +2018,7 @@ void ModelObject::convert_units(ModelObjectPtrs& new_objects, ConversionType con
             vol->supported_facets.assign(volume->supported_facets);
             vol->seam_facets.assign(volume->seam_facets);
             vol->ironing_facets.assign(volume->ironing_facets);
+            vol->texture_facets.assign(volume->texture_facets);
             vol->mmu_segmentation_facets.assign(volume->mmu_segmentation_facets);
             vol->fuzzy_skin_facets.assign(volume->fuzzy_skin_facets);
 
@@ -2131,6 +2132,7 @@ void ModelVolume::reset_extra_facets()
     this->supported_facets.reset();
     this->seam_facets.reset();
     this->ironing_facets.reset();
+    this->texture_facets.reset();
     this->mmu_segmentation_facets.reset();
     this->fuzzy_skin_facets.reset();
 }
@@ -3037,6 +3039,7 @@ size_t ModelVolume::split(unsigned int max_extruders)
             this->supported_facets.reset();
             this->seam_facets.reset();
             this->ironing_facets.reset();
+            this->texture_facets.reset();
             this->fuzzy_skin_facets.reset();
         }
         else
@@ -3098,6 +3101,7 @@ void ModelVolume::assign_new_unique_ids_recursive()
     supported_facets.set_new_unique_id();
     seam_facets.set_new_unique_id();
     ironing_facets.set_new_unique_id();
+    texture_facets.set_new_unique_id();
     mmu_segmentation_facets.set_new_unique_id();
     fuzzy_skin_facets.set_new_unique_id();
 }
@@ -3983,6 +3987,13 @@ bool model_custom_ironing_data_changed(const ModelObject &mo, const ModelObject 
     return model_property_changed(
         mo, mo_new, [](const ModelVolumeType t) { return t == ModelVolumeType::MODEL_PART; },
         [](const ModelVolume &mv_old, const ModelVolume &mv_new) { return mv_old.ironing_facets.timestamp_matches(mv_new.ironing_facets); });
+}
+
+bool model_custom_texture_data_changed(const ModelObject &mo, const ModelObject &mo_new)
+{
+    return model_property_changed(
+        mo, mo_new, [](const ModelVolumeType t) { return t == ModelVolumeType::MODEL_PART; },
+        [](const ModelVolume &mv_old, const ModelVolume &mv_new) { return mv_old.texture_facets.timestamp_matches(mv_new.texture_facets); });
 }
 
 bool model_custom_seam_data_changed(const ModelObject& mo, const ModelObject& mo_new)
