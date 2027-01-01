@@ -267,3 +267,29 @@ TEST_CASE("Textures are saved in the project file", "[SurfaceTexture]")
     REQUIRE(after.config.has("surface_textures"));
     CHECK(deserialize(after.config.get().opt_string("surface_textures")) == Slots{{1, params}});
 }
+
+TEST_CASE("Outer walls leave out the inside of a mug", "[SurfaceTexture]")
+{
+    // A box with a slot around it on the outside, and a cavity that is open at the top.
+    const Polygons outside{Polygon::new_scale({{0, 0}, {30, 0}, {30, 12}, {24, 12}, {24, 18}, {30, 18}, {30, 30}, {0, 30}})};
+    indexed_triangle_set its;
+    auto wall = [&its](const Polygon &polygon, double z0, double z1) {
+        for (size_t i = 0; i < polygon.size(); ++i) {
+            const Vec2f a = unscaled<float>(polygon[i]), b = unscaled<float>(polygon[(i + 1) % polygon.size()]);
+            const int   n = int(its.vertices.size());
+            its.vertices.insert(its.vertices.end(), {{a.x(), a.y(), float(z0)}, {b.x(), b.y(), float(z0)}, {b.x(), b.y(), float(z1)}, {a.x(), a.y(), float(z1)}});
+            its.indices.insert(its.indices.end(), {{n, n + 1, n + 2}, {n, n + 2, n + 3}});
+        }
+    };
+    wall(outside.front(), 0., 20.);
+    const size_t outer = its.indices.size();
+    Polygon inside = Polygon::new_scale({{4, 4}, {20, 4}, {20, 26}, {4, 26}});
+    inside.reverse();
+    wall(inside, 3., 20.);
+    its_merge_vertices(its);
+    const std::vector<bool> walls = outer_walls(its);
+    for (size_t i = 0; i < walls.size(); ++i) {
+        INFO("face " << i);
+        CHECK(walls[i] == (i < outer));
+    }
+}

@@ -46,3 +46,4 @@ The app can serve MCP on 127.0.0.1 (Help > AI Connector), off by default.
 
 ## Verification
 - Fuzzy skin speed and painted ironing have not been compiled or tested yet.
+- Surface textures (2027-01-01): built and tried on Linux, tests in tests/fff_print/test_surface_texture.cpp pass (run fff_print_tests "[SurfaceTexture]"). Not built on the Mac yet, nothing printed yet.

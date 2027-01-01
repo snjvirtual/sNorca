@@ -250,16 +250,11 @@ void GLGizmoSurfaceTexture::fill(bool walls_only)
         if (!volume->is_model_part())
             continue;
         ++index;
-        const indexed_triangle_set &its  = volume->mesh().its;
-        const Transform3d           trafo = volume_matrix(*volume);
-        const double                side = trafo.linear().determinant() < 0. ? -1. : 1.;
+        indexed_triangle_set its = volume->mesh().its;
+        its_transform(its, volume_matrix(*volume), true);
+        const std::vector<bool> walls = walls_only ? SurfaceTexture::outer_walls(its) : std::vector<bool>();
         for (size_t i = 0; i < its.indices.size(); ++i) {
-            const Vec3d a = trafo * its.vertices[its.indices[i][0]].cast<double>();
-            const Vec3d b = trafo * its.vertices[its.indices[i][1]].cast<double>();
-            const Vec3d c = trafo * its.vertices[its.indices[i][2]].cast<double>();
-            const Vec3d n = side * (b - a).cross(c - a);
-            const double z = n.norm() > 0. ? n.z() / n.norm() : 0.;
-            if (walls_only ? std::abs(z) < 0.5 : z > -0.7)
+            if (walls_only ? bool(walls[i]) : its_face_normal(its, int(i)).z() > -0.7f)
                 m_triangle_selectors[index]->set_facet(int(i), EnforcerBlockerType(m_slot));
         }
         m_triangle_selectors[index]->request_update_render_data(true);
@@ -405,7 +400,7 @@ void GLGizmoSurfaceTexture::update_reliefs()
         }
         if (!relief->mesh)
             relief->mesh = std::make_unique<SurfaceTexture::PreviewMesh>(relief->facets, *relief->mapper, 0.15,
-                                                                         600000 / std::max<size_t>(1, m_reliefs.size()));
+                                                                         1200000 / std::max<size_t>(1, m_reliefs.size()));
         std::vector<Vec3f> positions, normals;
         relief->mesh->displace(*relief->mapper, 0.01f, positions, normals);
 
@@ -419,7 +414,9 @@ void GLGizmoSurfaceTexture::update_reliefs()
             geometry.add_triangle(t[0], t[1], t[2]);
         relief->model.reset();
         relief->model.init_from(std::move(geometry));
-        relief->model.set_color(slot_color(relief->slot));
+        // Brighter than the slot, because slopes are shaded.
+        const ColorRGBA color = slot_color(relief->slot);
+        relief->model.set_color({std::min(1.f, 1.35f * color.r()), std::min(1.f, 1.35f * color.g()), std::min(1.f, 1.35f * color.b()), 1.f});
     }
     m_facets_changed = m_settings_changed = false;
     update_notes();
@@ -692,10 +689,10 @@ void GLGizmoSurfaceTexture::draw_tools()
                                                                 TriangleSelector::CursorType::POINTER;
 
     // One click covers the usual mug or vase.
-    const wxString walls = _L("All walls"), everything = _L("Everything");
+    const wxString walls = _L("Outer walls"), everything = _L("Everything");
     const float    padding = 2.f * ImGui::GetStyle().FramePadding.x, spacing = ImGui::GetStyle().ItemSpacing.x;
     ImGui::SameLine(left + m_content_width - m_imgui->calc_text_size(walls).x - m_imgui->calc_text_size(everything).x - 2.f * padding - spacing);
-    if (m_imgui->button(walls, _L("Put the selected texture on all upright walls of the object")))
+    if (m_imgui->button(walls, _L("Put the selected texture all the way around the outside. The inside of a mug or vase stays smooth.")))
         fill(true);
     ImGui::SameLine();
     if (m_imgui->button(everything, _L("Put the selected texture on the whole object, except on surfaces that face down")))
@@ -1025,7 +1022,7 @@ void GLGizmoSurfaceTexture::on_render_input_window(float x, float y, float botto
     draw_tools();
     ImGui::Separator();
     draw_slots();
-    draw_gallery(bottom_limit < m_imgui->scaled(46.f) ? m_imgui->scaled(5.5f) : m_imgui->scaled(9.3f));
+    draw_gallery(m_show_more || bottom_limit < m_imgui->scaled(46.f) ? m_imgui->scaled(5.5f) : m_imgui->scaled(9.3f));
     ImGui::Separator();
     draw_settings();
     ImGui::Separator();
@@ -1035,6 +1032,9 @@ void GLGizmoSurfaceTexture::on_render_input_window(float x, float y, float botto
 
     if (m_settings_changed)
         m_parent.set_as_dirty();
+    // The window takes its new size one frame late.
+    if (std::abs(m_window_height - ImGui::GetWindowHeight()) > 1.f)
+        m_parent.request_extra_frame();
     m_window_height = ImGui::GetWindowHeight();
     GizmoImguiEnd();
     ImGui::PopStyleVar(2);

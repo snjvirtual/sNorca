@@ -14,6 +14,9 @@
 #include <miniz.h>
 #include <tbb/parallel_for.h>
 
+#include "libslic3r/AABBTreeIndirect.hpp"
+#include "libslic3r/TriangleMesh.hpp"
+
 namespace Slic3r::SurfaceTexture {
 
 namespace {
@@ -1294,6 +1297,58 @@ void PreviewMesh::displace(const Mapper &mapper, float lift, std::vector<Vec3f> 
         const float length = n.norm();
         n                  = length > 0.f ? Vec3f(n / length) : Vec3f::UnitZ();
     }
+}
+
+std::vector<bool> outer_walls(const indexed_triangle_set &its)
+{
+    const size_t       count = its.indices.size();
+    std::vector<bool>  out(count, false);
+    std::vector<Vec3d> normals(count);
+    std::vector<char>  wall(count, 0), open(count, 0);
+    const auto         tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(its.vertices, its.indices);
+    tbb::parallel_for(tbb::blocked_range<size_t>(0, count, 256), [&](const tbb::blocked_range<size_t> &range) {
+        for (size_t i = range.begin(); i < range.end(); ++i) {
+            const Vec3d a = its.vertices[its.indices[i][0]].cast<double>(), b = its.vertices[its.indices[i][1]].cast<double>(),
+                        c = its.vertices[its.indices[i][2]].cast<double>();
+            normals[i]    = (b - a).cross(c - a); // twice the area
+            const double length = normals[i].norm();
+            if (length <= 0. || std::abs(normals[i].z()) >= 0.5 * length)
+                continue;
+            wall[i] = 1;
+            // Nothing of the object is in front of an outer wall.
+            const Vec3d direction = Vec3d(normals[i].x(), normals[i].y(), 0.).normalized();
+            const Vec3d origin    = (a + b + c) / 3. + 1e-3 * normals[i] / length;
+            igl::Hit    hit;
+            open[i] = !AABBTreeIndirect::intersect_ray_first_hit(its.vertices, its.indices, tree, origin, direction, hit);
+        }
+    });
+    // Recesses of an outer wall may face each other, so connected walls are judged as a whole.
+    const auto          neighbors = its_face_neighbors(its);
+    std::vector<char>   visited(count, 0);
+    std::vector<size_t> region;
+    for (size_t seed = 0; seed < count; ++seed) {
+        if (!wall[seed] || visited[seed])
+            continue;
+        region.assign(1, seed);
+        visited[seed]   = 1;
+        double area = 0., open_area = 0.;
+        for (size_t k = 0; k < region.size(); ++k) {
+            const size_t i    = region[k];
+            const double size = normals[i].norm();
+            area += size;
+            if (open[i])
+                open_area += size;
+            for (int edge = 0; edge < 3; ++edge)
+                if (const int next = neighbors[i][edge]; next >= 0 && wall[next] && !visited[next]) {
+                    visited[next] = 1;
+                    region.emplace_back(size_t(next));
+                }
+        }
+        if (open_area > 0.25 * area)
+            for (size_t i : region)
+                out[i] = true;
+    }
+    return out;
 }
 
 } // namespace Slic3r::SurfaceTexture

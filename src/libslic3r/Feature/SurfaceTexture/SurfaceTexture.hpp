@@ -186,6 +186,9 @@ private:
     std::vector<stl_triangle_vertex_indices> m_indices;
 };
 
+// Marks the upright faces on the outside of a closed mesh, which leaves out the inside of a mug or vase.
+std::vector<bool> outer_walls(const indexed_triangle_set &its);
+
 } // namespace Slic3r::SurfaceTexture
 
 namespace Slic3r {
